@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ระบบลาโรงเรียน</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="container header-inner">
+      <div class="brand"><span class="mark" aria-hidden="true">ล.</span><strong id="school">ระบบลาโรงเรียน</strong></div>
+      <button type="button" class="secondary" id="logout" hidden>ออกจากระบบ</button>
+    </div>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <div><p id="identity">บริการสำหรับนักเรียนและบุคลากร</p><h1 id="heading">ระบบลาโรงเรียน</h1>
+      <p>ยื่นใบลาและติดตามผลการพิจารณาได้ในที่เดียว</p></div>
+    </section>
+    <p class="notice" id="notice" role="status" aria-live="polite">กำลังเปิดระบบ…</p>
+    <section class="panel auth" id="login-view" hidden>
+      <h2>เข้าสู่ระบบ</h2>
+      <p>เลือกบัญชีโรงเรียน @northbkk.ac.th เพื่อยื่นใบลาหรือพิจารณารายการ</p>
+      <button type="button" id="google-login">เข้าสู่ระบบด้วย Google</button>
+    </section>
+    <div id="workspace" hidden>
+      <section class="panel" id="submit-view" hidden>
+        <h2>ยื่นใบลา</h2>
+        <form id="submit-leave">
+          <label>ประเภทการลา<select name="kind"><option value="sick">ลาป่วย</option><option value="personal">ลากิจ</option></select></label>
+          <div class="grid">
+            <label>วันที่เริ่มลา<input name="from" type="date" required></label>
+            <label>วันลาวันสุดท้าย<input name="to" type="date" required></label>
+          </div>
+          <label>เหตุผล<textarea name="reason" rows="3" maxlength="1000" required></textarea></label>
+          <label>เอกสารแนบ (ถ้ามี)<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"><small>PDF, JPG หรือ PNG ขนาดไม่เกิน 2 MB</small></label>
+          <button>ส่งใบลา</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2 id="list-title">รายการใบลา</h2>
+        <form id="filter" class="filters">
+          <label>สถานะ<select name="status"><option value="">ทุกสถานะ</option><option value="pending">รอพิจารณา</option><option value="approved">อนุมัติ</option><option value="rejected">ปฏิเสธ</option></select></label>
+          <label id="room-filter" hidden>ห้องเรียน<select name="room"></select></label>
+          <label>ตั้งแต่วันที่<input type="date" name="from"></label>
+          <label>ถึงวันที่<input type="date" name="to"></label>
+          <button>ค้นหา</button>
+        </form>
+        <div id="records" class="records"></div>
+        <div class="actions paging"><button id="prev" class="secondary" type="button">ก่อนหน้า</button><span id="page"></span><button id="next" class="secondary" type="button">ถัดไป</button></div>
+      </section>
+      <section class="panel" id="admin-view" hidden>
+        <h2>จัดการโรงเรียน</h2>
+        <div class="grid">
+          <form id="manage-room">
+            <h3>ห้องเรียน</h3>
+            <label>เลือกรายการ<select name="id"></select></label>
+            <label>ชื่อห้อง<input name="name" required maxlength="80"></label>
+            <label>ครูประจำชั้น<select name="teacher"></select></label>
+            <button>บันทึกห้องเรียน</button>
+          </form>
+          <form id="manage-user">
+            <h3>บัญชีและสิทธิ์</h3>
+            <label>อีเมลโรงเรียนของผู้ที่เคยเข้าสู่ระบบแล้ว<input name="email" type="email" required></label>
+            <label>ชื่อ–นามสกุล<input name="name" maxlength="120" required></label>
+            <label>บทบาท<select name="role"><option value="student">นักเรียน</option><option value="teacher">ครู</option><option value="admin">เจ้าหน้าที่</option></select></label>
+            <label id="user-room">ห้องเรียน<select name="room"></select></label>
+            <label class="check"><input type="checkbox" name="active" checked> เปิดใช้งานบัญชี</label>
+            <button>บันทึกบัญชี</button>
+          </form>
+        </div>
+        <details><summary>รายชื่อบัญชีในระบบ</summary><ul id="directory"></ul></details>
+      </section>
+    </div>
+  </main>
+  <dialog id="review-dialog">
+    <form id="review">
+      <h2>พิจารณาใบลา</h2>
+      <p id="review-student"></p>
+      <label>ผลการพิจารณา<select name="decision"><option value="approved">อนุมัติ</option><option value="rejected">ปฏิเสธ</option></select></label>
+      <label>หมายเหตุ <span id="review-required"></span><textarea name="note" maxlength="500" rows="3"></textarea></label>
+      <p id="review-error" role="alert" hidden></p>
+      <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
