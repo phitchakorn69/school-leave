@@ -74,7 +74,14 @@ async function showSession(session, version) {
     return;
   }
   notice('กำลังโหลดบัญชี…');
-  const account = result(await client.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
+  const readProfile = async () =>
+    result(await client.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
+  let account = await readProfile();
+  if (version !== authVersion) return;
+  if (!account) {
+    result(await client.rpc('register_school_student'));
+    account = await readProfile();
+  }
   if (version !== authVersion) return;
   if (!account?.active) {
     notice('บัญชียังไม่ได้เปิดใช้งาน กรุณาติดต่อเจ้าหน้าที่โรงเรียน', true);
@@ -86,7 +93,7 @@ async function showSession(session, version) {
   rooms = availableRooms;
   const roomChoices = rooms.map(({ id, name }) => [id, name]);
   $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
-  $('submit-view').hidden = account.role !== 'student';
+  $('submit-view').hidden = account.role !== 'student' || account.classroom_id === null;
   $('admin-view').hidden = account.role !== 'admin';
   $('room-filter').hidden = account.role === 'student';
   $('list-title').textContent = account.role === 'student' ? 'ประวัติใบลาของฉัน' : 'รายการใบลา';
@@ -97,7 +104,9 @@ async function showSession(session, version) {
   if (account.role === 'admin') await loadAdmin();
   if (version !== authVersion) return;
   page = 0;
-  notice();
+  notice(account.role === 'student' && account.classroom_id === null
+    ? 'ลงทะเบียนด้วยบัญชีโรงเรียนแล้ว กรุณารอเจ้าหน้าที่จัดห้องเรียนก่อนยื่นใบลา'
+    : '');
   await loadRecords();
 }
 
