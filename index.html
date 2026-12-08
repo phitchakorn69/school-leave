@@ -65,7 +65,7 @@
             <h3>บัญชีและสิทธิ์</h3>
             <label>อีเมลโรงเรียนของผู้ที่เคยเข้าสู่ระบบแล้ว<input name="email" type="email" required></label>
             <label>ชื่อ–นามสกุล<input name="name" maxlength="120" required></label>
-            <label>บทบาท<select name="role"><option value="student">นักเรียน</option><option value="teacher">ครู</option><option value="admin">เจ้าหน้าที่</option></select></label>
+            <label>บทบาท<select name="role"><option value="student">นักเรียน</option><option value="teacher">อาจารย์</option><option value="admin">เจ้าหน้าที่</option></select></label>
             <label id="user-room">ห้องเรียน<select name="room"></select></label>
             <label class="check"><input type="checkbox" name="active" checked> เปิดใช้งานบัญชี</label>
             <button>บันทึกบัญชี</button>
@@ -85,6 +85,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=admin-visibility"></script>
+  <script type="module" src="./app.js?v=three-roles"></script>
 </body>
 </html>
