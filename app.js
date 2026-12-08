@@ -82,6 +82,7 @@ async function showSession(session, version) {
   $('workspace').hidden = true;
   $('student-intake-view').hidden = true;
   $('logout').hidden = !session;
+  $('admin-nav').hidden = true;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
   $('heading').textContent = 'ระบบลาโรงเรียน';
   $('login-view').hidden = Boolean(session);
@@ -121,6 +122,7 @@ async function showSession(session, version) {
     return;
   }
   $('admin-view').hidden = false;
+  $('admin-nav').hidden = false;
   $('workspace').hidden = false;
   await switchAdminSection('accounts');
   $('activity-sort').value = 'quiet';
