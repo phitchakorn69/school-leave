@@ -22,6 +22,7 @@ let selectedAccount;
 let signedInEmail = '';
 let adminSection = 'accounts';
 let activityVersion = 0;
+let studentIntake;
 const activityLabels = { rooms: 'จัดการห้อง', subjects: 'จัดการรายวิชา' };
 let listVersion = 0;
 let authVersion = 0;
@@ -76,10 +77,13 @@ async function showSession(session, version) {
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
   profile = null;
+  studentIntake = null;
   submissionId = null;
   $('submit-leave').reset();
   $('review-dialog').close();
   $('workspace').hidden = true;
+  $('student-intake-view').hidden = true;
+  $('edit-intake').hidden = true;
   $('logout').hidden = !session;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
   $('login-view').hidden = Boolean(session);
@@ -104,12 +108,22 @@ async function showSession(session, version) {
     return;
   }
   profile = account;
+  $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
+  if (account.role === 'student') {
+    studentIntake = result(await client.rpc('get_student_intake'));
+    if (version !== authVersion) return;
+    if (!studentIntake) {
+      notice();
+      openStudentIntake();
+      return;
+    }
+    $('edit-intake').hidden = false;
+  }
   const isAdmin = account.role === 'admin';
   const availableRooms = isAdmin ? [] : result(await client.from('classrooms').select('*').order('name'));
   if (version !== authVersion) return;
   rooms = availableRooms;
   const roomChoices = rooms.map(({ id, name }) => [id, name]);
-  $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
   $('submit-view').hidden = account.role !== 'student' || account.classroom_id === null;
   $('admin-view').hidden = !isAdmin;
   $('leave-view').hidden = isAdmin;
@@ -263,7 +277,9 @@ function openAccount(account) {
   $('account-error').hidden = true;
   $('add-account-row').hidden = accountEditing;
   const removal = $('remove-account');
-  removal.hidden = !account || account.email === signedInEmail;
+  removal.hidden = !account;
+  removal.disabled = account?.email === signedInEmail;
+  removal.title = removal.disabled ? 'ลบบัญชีที่กำลังใช้งานอยู่ไม่ได้' : '';
   removal.textContent = account?.active ? 'ลบบัญชี' : 'คืนบัญชี';
   removal.classList.toggle('danger', Boolean(account?.active));
   removal.classList.toggle('secondary', !account?.active);
@@ -298,6 +314,28 @@ function syncAccountRows() {
   for (const remove of $('account-rows').querySelectorAll('.remove-account-row')) {
     remove.hidden = count <= 1;
   }
+}
+
+function openStudentIntake() {
+  const form = $('student-intake');
+  form.reset();
+  for (const field of form.elements) {
+    if (field.name && field.name !== 'email') field.value = studentIntake?.[field.name] ?? '';
+  }
+  fields(form).email.value = signedInEmail;
+  fields(form).full_name.value ||= profile.full_name;
+  $('intake-error').hidden = true;
+  $('cancel-intake').hidden = !studentIntake;
+  $('student-intake-view').hidden = false;
+  $('workspace').hidden = true;
+  syncIntakeSchedule();
+}
+
+function syncIntakeSchedule() {
+  const form = fields($('student-intake'));
+  const other = form.schedule.value === 'other';
+  $('schedule-other-field').hidden = !other;
+  form.schedule_other.required = other;
 }
 
 function resetActivityDates() {
@@ -460,6 +498,26 @@ submit('review', async (form) => {
 });
 
 $('new-account').onclick = () => openAccount();
+$('edit-intake').onclick = openStudentIntake;
+$('cancel-intake').onclick = () => {
+  $('student-intake-view').hidden = true;
+  $('workspace').hidden = false;
+  $('edit-intake').focus();
+};
+fields($('student-intake')).schedule.onchange = syncIntakeSchedule;
+submit('student-intake', async () => {
+  const version = authVersion;
+  const data = Object.fromEntries(new FormData($('student-intake')));
+  delete data.email;
+  $('intake-error').hidden = true;
+  result(await client.rpc('save_student_intake', { details: data }));
+  if (version !== authVersion) return;
+  const { session } = result(await client.auth.getSession());
+  if (version === authVersion) await showSession(session, version);
+}, (error) => {
+  $('intake-error').textContent = error.message;
+  $('intake-error').hidden = false;
+});
 for (const section of ['accounts', 'rooms', 'subjects']) {
   const button = $('tab-' + section);
   button.onclick = () => void busy(button, () => switchAdminSection(section));

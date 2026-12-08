@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=admin-activity">
+  <link rel="stylesheet" href="./style.css?v=student-intake">
 </head>
 <body>
   <header class="bar">
@@ -26,7 +26,44 @@
       <p>เลือกบัญชีโรงเรียน @northbkk.ac.th เพื่อยื่นใบลาหรือพิจารณารายการ</p>
       <button type="button" id="google-login">เข้าสู่ระบบด้วย Google</button>
     </section>
+    <section class="panel" id="student-intake-view" hidden>
+      <h2>ข้อมูลนักศึกษา</h2>
+      <p class="muted">กรอกข้อมูลนักศึกษาให้ครบก่อนเริ่มใช้งาน</p>
+      <form id="student-intake">
+        <div class="grid intake-grid">
+          <label>ชื่อ–นามสกุล<input name="full_name" maxlength="120" autocomplete="name" required></label>
+          <label>รหัสนักศึกษา<input name="student_code" maxlength="32" required></label>
+          <label>คณะ<input name="faculty" maxlength="120" required></label>
+          <label>กลุ่มเรียน<input name="study_group" placeholder="เช่น 1,65" maxlength="40" required></label>
+          <label>สาขาวิชา<input name="major" maxlength="120" required></label>
+          <label>ชั้นปี<input name="study_year" type="number" min="1" max="20" step="1" inputmode="numeric" required></label>
+          <label>E-mail (@northbkk.ac.th)<input name="email" type="email" readonly></label>
+          <label>เบอร์โทรศัพท์<input name="phone" type="tel" autocomplete="tel" maxlength="24" required></label>
+          <label>หลักสูตร<select name="program" required>
+            <option value="">เลือกหลักสูตร</option>
+            <option value="doctoral">ปริญญาเอก</option><option value="masters">ปริญญาโท</option>
+            <option value="bachelors-4">ปริญญาตรี 4 ปี</option><option value="bachelors-transfer">ปริญญาตรี เทียบโอน</option>
+            <option value="graduate-diploma">ป.บัณฑิต</option>
+          </select></label>
+          <label>ภาคการเรียน<select name="schedule" required>
+            <option value="">เลือกภาคการเรียน</option>
+            <option value="regular">ปกติ</option><option value="weekend">สมทบ (เสาร์-อาทิตย์)</option><option value="other">อื่น ๆ (ระบุ)</option>
+          </select></label>
+          <label id="schedule-other-field" hidden>ระบุภาคการเรียน<input name="schedule_other" maxlength="120"></label>
+          <label>วิทยาเขต/ศูนย์ฯ<select name="campus" required>
+            <option value="">เลือกวิทยาเขต/ศูนย์ฯ</option>
+            <option value="saphan-mai">สะพานใหม่</option><option value="rangsit">รังสิต</option><option value="nonthaburi">นนทบุรี</option>
+          </select></label>
+        </div>
+        <p id="intake-error" class="notice error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit">บันทึกข้อมูลนักศึกษา</button>
+          <button class="secondary" type="button" id="cancel-intake" hidden>ยกเลิก</button>
+        </div>
+      </form>
+    </section>
     <div id="workspace" hidden>
+      <div class="actions student-tools"><button type="button" id="edit-intake" class="secondary" hidden>ข้อมูลนักศึกษา</button></div>
       <section class="panel" id="submit-view" hidden>
         <h2>ยื่นใบลา</h2>
         <form id="submit-leave">
@@ -124,6 +161,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=admin-activity"></script>
+  <script type="module" src="./app.js?v=student-intake"></script>
 </body>
 </html>
