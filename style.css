@@ -70,6 +70,12 @@ dialog::backdrop { background: #10264599; }
 #account-rows { display: grid; gap: 10px; }
 .account-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; padding: 12px; background: #f7faff; border: 1px solid var(--line); border-radius: 12px; }
 .account-footer { justify-content: flex-end; }
+button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; margin-right: auto; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.admin-nav [aria-pressed="true"] { color: white; background: var(--blue); }
+.activity-list { display: grid; gap: 8px; margin-block: 12px 22px; }
+.activity-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.activity-row strong { margin-right: auto; overflow-wrap: anywhere; }
 #account-error { color: #952d3d; margin: 0; }
 @media (max-width: 680px) {
   .account-fields { grid-template-columns: minmax(0, 1fr) auto; }

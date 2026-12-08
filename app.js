@@ -18,6 +18,11 @@ let accountPage = 0;
 let accountListVersion = 0;
 let accountSearchTimer;
 let accountEditing = false;
+let selectedAccount;
+let signedInEmail = '';
+let adminSection = 'accounts';
+let activityVersion = 0;
+const activityLabels = { rooms: 'จัดการห้อง', subjects: 'จัดการรายวิชา' };
 let listVersion = 0;
 let authVersion = 0;
 let reviewId;
@@ -67,6 +72,7 @@ function submit(formId, action, showError) {
 async function showSession(session, version) {
   ++listVersion;
   ++accountListVersion;
+  ++activityVersion;
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
   profile = null;
@@ -77,6 +83,7 @@ async function showSession(session, version) {
   $('logout').hidden = !session;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
   $('login-view').hidden = Boolean(session);
+  signedInEmail = session?.user.email?.toLowerCase() ?? '';
   if (!session) return;
   if (!/^[^@\s]+@northbkk\.ac\.th$/i.test(session.user.email ?? '')) {
     notice('กรุณาออกจากระบบแล้วเลือกบัญชี @northbkk.ac.th', true);
@@ -113,6 +120,8 @@ async function showSession(session, version) {
   $('records').replaceChildren();
   $('workspace').hidden = false;
   if (isAdmin) {
+    await switchAdminSection('accounts', false);
+    resetActivityDates();
     accountPage = 0;
     $('account-picker').open = true;
     $('search-accounts').reset();
@@ -249,9 +258,15 @@ function accountChoice(account) {
 
 function openAccount(account) {
   accountEditing = Boolean(account);
+  selectedAccount = account;
   $('account-rows').replaceChildren();
   $('account-error').hidden = true;
   $('add-account-row').hidden = accountEditing;
+  const removal = $('remove-account');
+  removal.hidden = !account || account.email === signedInEmail;
+  removal.textContent = account?.active ? 'ลบบัญชี' : 'คืนบัญชี';
+  removal.classList.toggle('danger', Boolean(account?.active));
+  removal.classList.toggle('secondary', !account?.active);
   $('account-edit-title').textContent = account ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี';
   const row = appendAccountRow(account);
   $('account-dialog').showModal();
@@ -283,6 +298,82 @@ function syncAccountRows() {
   for (const remove of $('account-rows').querySelectorAll('.remove-account-row')) {
     remove.hidden = count <= 1;
   }
+}
+
+function resetActivityDates() {
+  const today = Date.now() + 7 * 60 * 60 * 1000;
+  const form = fields($('activity-filter'));
+  form.to.value = new Date(today).toISOString().slice(0, 10);
+  form.from.value = new Date(today - 6 * 86400000).toISOString().slice(0, 10);
+  form.room.value = '';
+}
+
+async function switchAdminSection(section, recordVisit = true) {
+  if (recordVisit && section === adminSection) return;
+  adminSection = section;
+  ++activityVersion;
+  $('accounts-panel').hidden = section !== 'accounts';
+  $('activity-panel').hidden = section === 'accounts';
+  for (const id of ['accounts', 'rooms', 'subjects']) {
+    $('tab-' + id).setAttribute('aria-pressed', String(section === id));
+  }
+  if (section === 'accounts') return;
+  $('activity-title').textContent = activityLabels[section];
+  $('room-activity-summary').hidden = section !== 'rooms';
+  $('activity-room-filter').hidden = section !== 'rooms';
+  $('activity-entries').replaceChildren();
+  $('room-activity-counts').replaceChildren();
+  if (recordVisit) {
+    result(await client.rpc('record_admin_activity', { activity_section: section }));
+    if (section === adminSection) await loadActivity();
+  }
+}
+
+async function loadActivity() {
+  const version = ++activityVersion;
+  const section = adminSection;
+  const form = fields($('activity-filter'));
+  const room = section === 'rooms' ? form.room.value : '';
+  if (!form.from.value || !form.to.value || form.to.value < form.from.value) {
+    throw Error('ตรวจช่วงวันที่ที่ต้องการดู');
+  }
+  const response = await client.rpc('get_admin_activity', {
+    activity_section: section,
+    from_date: form.from.value,
+    to_date: form.to.value,
+    selected_room: room || null,
+  });
+  if (version !== activityVersion) return;
+  const data = result(response);
+  if (section === 'rooms') {
+    optionList(form.room, 'ทุกห้อง', data.rooms.map((item) => [item.id, item.name]));
+    form.room.value = room;
+    $('room-activity-counts').replaceChildren(...data.rooms.map(roomActivityRow));
+    if (!data.rooms.length) $('room-activity-counts').append(node('p', 'ยังไม่มีห้องในระบบ', 'muted'));
+  }
+  $('activity-entries').replaceChildren(...data.events.map((event) => {
+    const item = node('div', '', 'activity-row');
+    const label = event.action === 'viewed_room'
+      ? 'เปิดดูห้อง ' + (event.room_name ?? '') : 'เปิดหน้า' + activityLabels[section];
+    item.append(node('strong', label), node('span', timeFormat.format(new Date(event.happened_at)), 'muted'));
+    return item;
+  }));
+  if (!data.events.length) $('activity-entries').append(node('p', 'ไม่พบกิจกรรมในช่วงวันที่ที่เลือก', 'muted'));
+}
+
+function roomActivityRow(room) {
+  const row = node('div', '', 'activity-row');
+  const view = node('button', 'ดูห้อง', 'secondary');
+  view.type = 'button';
+  view.setAttribute('aria-label', 'ดูห้อง ' + room.name);
+  view.onclick = () => void busy(view, async () => {
+    result(await client.rpc('record_admin_activity', { activity_section: 'rooms', viewed_room: room.id }));
+    if (adminSection !== 'rooms') return;
+    fields($('activity-filter')).room.value = String(room.id);
+    await loadActivity();
+  });
+  row.append(node('strong', room.name), node('span', room.action_count + ' ครั้ง', 'badge'), view);
+  return row;
 }
 
 function encodeFile(file) {
@@ -369,6 +460,25 @@ submit('review', async (form) => {
 });
 
 $('new-account').onclick = () => openAccount();
+for (const section of ['accounts', 'rooms', 'subjects']) {
+  const button = $('tab-' + section);
+  button.onclick = () => void busy(button, () => switchAdminSection(section));
+}
+submit('activity-filter', loadActivity);
+$('remove-account').onclick = () => void busy($('remove-account'), async () => {
+  const account = selectedAccount;
+  if (!account) return;
+  if (account.active && !window.confirm('ลบบัญชี ' + account.email + ' ออกจากการใช้งาน? สามารถคืนบัญชีได้จากรายชื่อ')) return;
+  result(await client.rpc('set_school_account_active', {
+    account_email: account.email, enabled: !account.active,
+  }));
+  $('account-dialog').close();
+  notice(account.active ? 'ลบบัญชีออกจากการใช้งานแล้ว' : 'คืนบัญชีแล้ว');
+  await loadAdmin();
+}, (error) => {
+  $('account-error').textContent = error.message;
+  $('account-error').hidden = false;
+});
 $('clear-account').onclick = () => $('account-dialog').close();
 $('add-account-row').onclick = () => appendAccountRow().querySelector('[name=email]').focus();
 $('account-dialog').oncancel = (event) => {

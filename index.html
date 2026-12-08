@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=account-dialog">
+  <link rel="stylesheet" href="./style.css?v=admin-activity">
 </head>
 <body>
   <header class="bar">
@@ -53,6 +53,12 @@
         <div class="actions paging"><button id="prev" class="secondary" type="button">ก่อนหน้า</button><span id="page"></span><button id="next" class="secondary" type="button">ถัดไป</button></div>
       </section>
       <section class="panel" id="admin-view" hidden>
+        <nav class="admin-nav" aria-label="เมนูเจ้าหน้าที่">
+          <button type="button" class="secondary" id="tab-accounts" aria-pressed="true">จัดการสิทธิ์</button>
+          <button type="button" class="secondary" id="tab-rooms" aria-pressed="false">จัดการห้อง</button>
+          <button type="button" class="secondary" id="tab-subjects" aria-pressed="false">จัดการรายวิชา</button>
+        </nav>
+        <div id="accounts-panel">
         <div class="accounts-heading">
           <h2>จัดการสิทธิ์การใช้งาน</h2>
         </div>
@@ -67,6 +73,23 @@
           </div>
         </details>
         <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" title="เพิ่มบัญชี">+</button>
+        </div>
+        <div id="activity-panel" hidden>
+          <h2 id="activity-title"></h2>
+          <form id="activity-filter" class="filters">
+            <label>ตั้งแต่วันที่<input name="from" type="date" required></label>
+            <label>ถึงวันที่<input name="to" type="date" required></label>
+            <label id="activity-room-filter">ห้อง<select name="room"></select></label>
+            <button type="submit">กรองกิจกรรม</button>
+          </form>
+          <section id="room-activity-summary">
+            <h3>จำนวนกิจกรรมตามห้อง</h3>
+            <p class="muted">เรียงจากกิจกรรมน้อยที่สุด รวมถึงห้องที่ยังไม่มีการดูในช่วงที่เลือก</p>
+            <div id="room-activity-counts" class="activity-list"></div>
+          </section>
+          <h3>กิจกรรมล่าสุดในช่วงที่เลือก</h3>
+          <div id="activity-entries" class="activity-list" aria-live="polite"></div>
+        </div>
       </section>
     </div>
   </main>
@@ -77,6 +100,7 @@
       <button class="secondary" type="button" id="add-account-row">+ เพิ่มอีกคน</button>
       <p id="account-error" role="alert" hidden></p>
       <div class="actions account-footer">
+        <button type="button" class="danger" id="remove-account" hidden>ลบบัญชี</button>
         <button type="button" class="secondary" id="clear-account">ยกเลิก</button>
         <button type="submit" id="save-accounts">บันทึกบัญชี</button>
       </div>
@@ -100,6 +124,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=account-dialog"></script>
+  <script type="module" src="./app.js?v=admin-activity"></script>
 </body>
 </html>
