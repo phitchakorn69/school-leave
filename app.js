@@ -95,13 +95,19 @@ async function showSession(session, version) {
   $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
   $('submit-view').hidden = account.role !== 'student' || account.classroom_id === null;
   $('admin-view').hidden = account.role !== 'admin';
+  $('list-title').closest('section').hidden = account.role === 'admin';
+  $('manage-room').hidden = true;
   $('room-filter').hidden = account.role === 'student';
   $('list-title').textContent = account.role === 'student' ? 'ประวัติใบลาของฉัน' : 'รายการใบลา';
   $('filter').reset();
   optionList(fields($('filter')).room, 'ทุกห้อง', roomChoices);
   $('records').replaceChildren();
   $('workspace').hidden = false;
-  if (account.role === 'admin') await loadAdmin();
+  if (account.role === 'admin') {
+    notice();
+    await loadAdmin();
+    return;
+  }
   if (version !== authVersion) return;
   page = 0;
   notice(account.role === 'student' && account.classroom_id === null
