@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=student-intake">
+  <link rel="stylesheet" href="./style.css?v=academic-year">
 </head>
 <body>
   <header class="bar">
@@ -36,7 +36,11 @@
           <label>คณะ<input name="faculty" maxlength="120" required></label>
           <label>กลุ่มเรียน<input name="study_group" placeholder="เช่น 1,65" maxlength="40" required></label>
           <label>สาขาวิชา<input name="major" maxlength="120" required></label>
-          <label>ชั้นปี<input name="study_year" type="number" min="1" max="20" step="1" inputmode="numeric" required></label>
+          <label>ชั้นปี<select name="study_year" required>
+            <option value="">เลือกชั้นปี</option>
+            <option value="1">ปี 1 (ปวช., ม.6)</option>
+            <option value="3">ปี 3 (ปวส.)</option>
+          </select></label>
           <label>E-mail (@northbkk.ac.th)<input name="email" type="email" readonly></label>
           <label>เบอร์โทรศัพท์<input name="phone" type="tel" autocomplete="tel" maxlength="24" required></label>
           <label>หลักสูตร<select name="program" required>
@@ -111,18 +115,12 @@
         </div>
         <div id="activity-panel" hidden>
           <h2 id="activity-title"></h2>
-          <form id="activity-filter" class="filters">
-            <label>ตั้งแต่วันที่<input name="from" type="date" required></label>
-            <label>ถึงวันที่<input name="to" type="date" required></label>
-            <label id="activity-room-filter">ห้อง<select name="room"></select></label>
-            <button type="submit">กรองกิจกรรม</button>
-          </form>
-          <section id="room-activity-summary">
-            <h3>จำนวนกิจกรรมตามห้อง</h3>
-            <p class="muted">เรียงจากกิจกรรมน้อยที่สุด รวมถึงห้องที่ยังไม่มีการดูในช่วงที่เลือก</p>
-            <div id="room-activity-counts" class="activity-list"></div>
-          </section>
-          <h3>กิจกรรมล่าสุดในช่วงที่เลือก</h3>
+          <label class="activity-sort">เรียงตามกิจกรรม
+            <select id="activity-sort">
+              <option value="quiet">ยังไม่มีกิจกรรมก่อน</option>
+              <option value="recent">กิจกรรมล่าสุดก่อน</option>
+            </select>
+          </label>
           <div id="activity-entries" class="activity-list" aria-live="polite"></div>
         </div>
       </section>
@@ -159,6 +157,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=role-headers"></script>
+  <script type="module" src="./app.js?v=academic-year"></script>
 </body>
 </html>

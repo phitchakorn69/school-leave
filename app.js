@@ -122,8 +122,8 @@ async function showSession(session, version) {
   }
   $('admin-view').hidden = false;
   $('workspace').hidden = false;
-  await switchAdminSection('accounts', false);
-  resetActivityDates();
+  await switchAdminSection('accounts');
+  $('activity-sort').value = 'quiet';
   accountPage = 0;
   $('account-picker').open = true;
   $('search-accounts').reset();
@@ -314,16 +314,7 @@ function syncIntakeSchedule() {
   form.schedule_other.required = other;
 }
 
-function resetActivityDates() {
-  const today = Date.now() + 7 * 60 * 60 * 1000;
-  const form = fields($('activity-filter'));
-  form.to.value = new Date(today).toISOString().slice(0, 10);
-  form.from.value = new Date(today - 6 * 86400000).toISOString().slice(0, 10);
-  form.room.value = '';
-}
-
-async function switchAdminSection(section, recordVisit = true) {
-  if (recordVisit && section === adminSection) return;
+async function switchAdminSection(section) {
   adminSection = section;
   ++activityVersion;
   $('accounts-panel').hidden = section !== 'accounts';
@@ -333,46 +324,28 @@ async function switchAdminSection(section, recordVisit = true) {
   }
   if (section === 'accounts') return;
   $('activity-title').textContent = activityLabels[section];
-  $('room-activity-summary').hidden = section !== 'rooms';
-  $('activity-room-filter').hidden = section !== 'rooms';
   $('activity-entries').replaceChildren();
-  $('room-activity-counts').replaceChildren();
-  if (recordVisit) {
-    result(await client.rpc('record_admin_activity', { activity_section: section }));
-    if (section === adminSection) await loadActivity();
-  }
+  await loadActivity();
 }
 
 async function loadActivity() {
   const version = ++activityVersion;
-  const section = adminSection;
-  const form = fields($('activity-filter'));
-  const room = section === 'rooms' ? form.room.value : '';
-  if (!form.from.value || !form.to.value || form.to.value < form.from.value) {
-    throw Error('ตรวจช่วงวันที่ที่ต้องการดู');
+  const list = $('activity-entries');
+  if (adminSection !== 'rooms') {
+    list.replaceChildren(node('p', 'ยังไม่มีรายวิชาในระบบ', 'muted'));
+    return;
   }
-  const response = await client.rpc('get_admin_activity', {
-    activity_section: section,
-    from_date: form.from.value,
-    to_date: form.to.value,
-    selected_room: room || null,
-  });
+  const response = await client.rpc('list_room_activity');
   if (version !== activityVersion) return;
-  const data = result(response);
-  if (section === 'rooms') {
-    optionList(form.room, 'ทุกห้อง', data.rooms.map((item) => [item.id, item.name]));
-    form.room.value = room;
-    $('room-activity-counts').replaceChildren(...data.rooms.map(roomActivityRow));
-    if (!data.rooms.length) $('room-activity-counts').append(node('p', 'ยังไม่มีห้องในระบบ', 'muted'));
-  }
-  $('activity-entries').replaceChildren(...data.events.map((event) => {
-    const item = node('div', '', 'activity-row');
-    const label = event.action === 'viewed_room'
-      ? 'เปิดดูห้อง ' + (event.room_name ?? '') : 'เปิดหน้า' + activityLabels[section];
-    item.append(node('strong', label), node('span', timeFormat.format(new Date(event.happened_at)), 'muted'));
-    return item;
-  }));
-  if (!data.events.length) $('activity-entries').append(node('p', 'ไม่พบกิจกรรมในช่วงวันที่ที่เลือก', 'muted'));
+  const rows = result(response);
+  const recent = $('activity-sort').value === 'recent';
+  rows.sort((first, second) => {
+    const firstTime = first.last_activity ? Date.parse(first.last_activity) : 0;
+    const secondTime = second.last_activity ? Date.parse(second.last_activity) : 0;
+    return recent ? secondTime - firstTime : firstTime - secondTime;
+  });
+  list.replaceChildren(...rows.map(roomActivityRow));
+  if (!rows.length) list.append(node('p', 'ยังไม่มีห้องในระบบ', 'muted'));
 }
 
 function roomActivityRow(room) {
@@ -383,10 +356,10 @@ function roomActivityRow(room) {
   view.onclick = () => void busy(view, async () => {
     result(await client.rpc('record_admin_activity', { activity_section: 'rooms', viewed_room: room.id }));
     if (adminSection !== 'rooms') return;
-    fields($('activity-filter')).room.value = String(room.id);
     await loadActivity();
   });
-  row.append(node('strong', room.name), node('span', room.action_count + ' ครั้ง', 'badge'), view);
+  const lastActivity = room.last_activity ? timeFormat.format(new Date(room.last_activity)) : 'ยังไม่มีกิจกรรม';
+  row.append(node('strong', room.name), node('span', lastActivity, 'muted'), view);
   return row;
 }
 
@@ -492,7 +465,7 @@ for (const section of ['accounts', 'rooms', 'subjects']) {
   const button = $('tab-' + section);
   button.onclick = () => void busy(button, () => switchAdminSection(section));
 }
-submit('activity-filter', loadActivity);
+$('activity-sort').onchange = () => void loadActivity().catch((error) => notice(error.message, true));
 $('remove-account').onclick = () => void busy($('remove-account'), async () => {
   const account = selectedAccount;
   if (!account) return;
