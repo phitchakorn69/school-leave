@@ -3,7 +3,7 @@ import { config } from './config.js';
 const $ = (id) => document.getElementById(id);
 const fields = (form) => form.elements;
 const statusNames = { pending: 'รอพิจารณา', approved: 'อนุมัติ', rejected: 'ปฏิเสธ' };
-const roleNames = { student: 'นักเรียน', teacher: 'ครู', admin: 'เจ้าหน้าที่' };
+const roleNames = { student: 'นักเรียน', teacher: 'อาจารย์', admin: 'เจ้าหน้าที่' };
 const leaveNames = { sick: 'ลาป่วย', personal: 'ลากิจ' };
 const dateFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' });
 const timeFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
