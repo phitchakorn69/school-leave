@@ -77,8 +77,6 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 .activity-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .activity-row strong { margin-right: auto; overflow-wrap: anywhere; }
 .intake-grid { gap: 16px; }
-.student-tools { margin-bottom: 14px; }
-.student-tools:has(> [hidden]) { display: none; }
 #account-error { color: #952d3d; margin: 0; }
 @media (max-width: 680px) {
   .account-fields { grid-template-columns: minmax(0, 1fr) auto; }

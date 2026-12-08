@@ -22,7 +22,6 @@ let selectedAccount;
 let signedInEmail = '';
 let adminSection = 'accounts';
 let activityVersion = 0;
-let studentIntake;
 const activityLabels = { rooms: 'จัดการห้อง', subjects: 'จัดการรายวิชา' };
 let listVersion = 0;
 let authVersion = 0;
@@ -77,15 +76,14 @@ async function showSession(session, version) {
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
   profile = null;
-  studentIntake = null;
   submissionId = null;
   $('submit-leave').reset();
   $('review-dialog').close();
   $('workspace').hidden = true;
   $('student-intake-view').hidden = true;
-  $('edit-intake').hidden = true;
   $('logout').hidden = !session;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
+  $('heading').textContent = 'ระบบลาโรงเรียน';
   $('login-view').hidden = Boolean(session);
   signedInEmail = session?.user.email?.toLowerCase() ?? '';
   if (!session) return;
@@ -110,46 +108,28 @@ async function showSession(session, version) {
   profile = account;
   $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
   if (account.role === 'student') {
-    studentIntake = result(await client.rpc('get_student_intake'));
+    $('heading').textContent = 'หน้านักศึกษา';
+    const studentIntake = result(await client.rpc('get_student_intake'));
     if (version !== authVersion) return;
-    if (!studentIntake) {
-      notice();
-      openStudentIntake();
-      return;
-    }
-    $('edit-intake').hidden = false;
-  }
-  const isAdmin = account.role === 'admin';
-  const availableRooms = isAdmin ? [] : result(await client.from('classrooms').select('*').order('name'));
-  if (version !== authVersion) return;
-  rooms = availableRooms;
-  const roomChoices = rooms.map(({ id, name }) => [id, name]);
-  $('submit-view').hidden = account.role !== 'student' || account.classroom_id === null;
-  $('admin-view').hidden = !isAdmin;
-  $('leave-view').hidden = isAdmin;
-  $('room-filter').hidden = account.role === 'student';
-  $('list-title').textContent = account.role === 'student' ? 'ประวัติใบลาของฉัน' : 'รายการใบลา';
-  $('filter').reset();
-  optionList(fields($('filter')).room, 'ทุกห้อง', roomChoices);
-  $('records').replaceChildren();
-  $('workspace').hidden = false;
-  if (isAdmin) {
-    await switchAdminSection('accounts', false);
-    resetActivityDates();
-    accountPage = 0;
-    $('account-picker').open = true;
-    $('search-accounts').reset();
-    $('directory').replaceChildren();
     notice();
-    await loadAdmin();
+    if (!studentIntake) openStudentIntake();
     return;
   }
-  if (version !== authVersion) return;
-  page = 0;
-  notice(account.role === 'student' && account.classroom_id === null
-    ? 'ลงทะเบียนด้วยบัญชีโรงเรียนแล้ว กรุณารอเจ้าหน้าที่จัดห้องเรียนก่อนยื่นใบลา'
-    : '');
-  await loadRecords();
+  if (account.role === 'teacher') {
+    $('heading').textContent = 'หน้าอาจารย์';
+    notice();
+    return;
+  }
+  $('admin-view').hidden = false;
+  $('workspace').hidden = false;
+  await switchAdminSection('accounts', false);
+  resetActivityDates();
+  accountPage = 0;
+  $('account-picker').open = true;
+  $('search-accounts').reset();
+  $('directory').replaceChildren();
+  notice();
+  await loadAdmin();
 }
 
 async function loadRecords() {
@@ -319,13 +299,9 @@ function syncAccountRows() {
 function openStudentIntake() {
   const form = $('student-intake');
   form.reset();
-  for (const field of form.elements) {
-    if (field.name && field.name !== 'email') field.value = studentIntake?.[field.name] ?? '';
-  }
   fields(form).email.value = signedInEmail;
-  fields(form).full_name.value ||= profile.full_name;
+  fields(form).full_name.value = profile.full_name;
   $('intake-error').hidden = true;
-  $('cancel-intake').hidden = !studentIntake;
   $('student-intake-view').hidden = false;
   $('workspace').hidden = true;
   syncIntakeSchedule();
@@ -498,12 +474,6 @@ submit('review', async (form) => {
 });
 
 $('new-account').onclick = () => openAccount();
-$('edit-intake').onclick = openStudentIntake;
-$('cancel-intake').onclick = () => {
-  $('student-intake-view').hidden = true;
-  $('workspace').hidden = false;
-  $('edit-intake').focus();
-};
 fields($('student-intake')).schedule.onchange = syncIntakeSchedule;
 submit('student-intake', async () => {
   const version = authVersion;
