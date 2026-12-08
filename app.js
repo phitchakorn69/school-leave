@@ -3,7 +3,9 @@ import { config } from './config.js';
 const $ = (id) => document.getElementById(id);
 const fields = (form) => form.elements;
 const statusNames = { pending: 'รอพิจารณา', approved: 'อนุมัติ', rejected: 'ปฏิเสธ' };
-const roleNames = { student: 'นักเรียน', teacher: 'อาจารย์', admin: 'เจ้าหน้าที่' };
+const roleNames = {
+  admin: 'เจ้าหน้าที่', teacher: 'อาจารย์', student: 'นักเรียน',
+};
 const leaveNames = { sick: 'ลาป่วย', personal: 'ลากิจ' };
 const dateFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' });
 const timeFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
@@ -12,6 +14,10 @@ let client;
 let profile;
 let rooms = [];
 let page = 0;
+let accountPage = 0;
+let accountListVersion = 0;
+let accountSearchTimer;
+let accountEditing = false;
 let listVersion = 0;
 let authVersion = 0;
 let reviewId;
@@ -60,6 +66,9 @@ function submit(formId, action, showError) {
 
 async function showSession(session, version) {
   ++listVersion;
+  ++accountListVersion;
+  clearTimeout(accountSearchTimer);
+  $('account-dialog').close();
   profile = null;
   submissionId = null;
   $('submit-leave').reset();
@@ -88,22 +97,26 @@ async function showSession(session, version) {
     return;
   }
   profile = account;
-  const availableRooms = result(await client.from('classrooms').select('*').order('name'));
+  const isAdmin = account.role === 'admin';
+  const availableRooms = isAdmin ? [] : result(await client.from('classrooms').select('*').order('name'));
   if (version !== authVersion) return;
   rooms = availableRooms;
   const roomChoices = rooms.map(({ id, name }) => [id, name]);
   $('identity').textContent = account.full_name + ' · ' + roleNames[account.role];
   $('submit-view').hidden = account.role !== 'student' || account.classroom_id === null;
-  $('admin-view').hidden = account.role !== 'admin';
-  $('list-title').closest('section').hidden = account.role === 'admin';
-  $('manage-room').hidden = true;
+  $('admin-view').hidden = !isAdmin;
+  $('leave-view').hidden = isAdmin;
   $('room-filter').hidden = account.role === 'student';
   $('list-title').textContent = account.role === 'student' ? 'ประวัติใบลาของฉัน' : 'รายการใบลา';
   $('filter').reset();
   optionList(fields($('filter')).room, 'ทุกห้อง', roomChoices);
   $('records').replaceChildren();
   $('workspace').hidden = false;
-  if (account.role === 'admin') {
+  if (isAdmin) {
+    accountPage = 0;
+    $('account-picker').open = true;
+    $('search-accounts').reset();
+    $('directory').replaceChildren();
     notice();
     await loadAdmin();
     return;
@@ -204,38 +217,72 @@ function syncReviewNote() {
 
 async function loadAdmin() {
   const version = authVersion;
-  const [roomList, people] = await Promise.all([
-    client.from('classrooms').select('*').order('name'),
-    client.from('profiles').select('*').order('full_name'),
-  ]);
-  if (version !== authVersion) return;
-  rooms = result(roomList);
-  const profiles = result(people);
-  const roomChoices = rooms.map(({ id, name }) => [id, name]);
-  const selection = fields($('filter')).room.value;
-  optionList(fields($('filter')).room, 'ทุกห้อง', roomChoices);
-  fields($('filter')).room.value = selection;
-  const roomForm = fields($('manage-room'));
-  optionList(roomForm.id, 'เพิ่มห้องใหม่', roomChoices);
-  optionList(roomForm.teacher, 'ยังไม่กำหนด', profiles.filter((person) =>
-    person.active && person.role === 'teacher').map(({ id, full_name }) => [id, full_name]));
-  optionList(fields($('manage-user')).room, 'เลือกห้อง', roomChoices);
-  $('directory').replaceChildren(...profiles.map((person) => node('li',
-    person.full_name + ' · ' + roleNames[person.role] + (person.active ? '' : ' · ปิดใช้งาน'))));
-  syncRoom();
+  const listVersion = ++accountListVersion;
+  const query = fields($('search-accounts')).query.value;
+  const response = await client.rpc('list_school_accounts', {
+    search_text: query, page_offset: accountPage * 20,
+  });
+  if (version !== authVersion || listVersion !== accountListVersion) return;
+  const accounts = result(response);
+  if (!accounts.length && accountPage > 0) {
+    accountPage -= 1;
+    await loadAdmin();
+    return;
+  }
+  $('directory').replaceChildren(...accounts.slice(0, 20).map(accountChoice));
+  if (!accounts.length) $('directory').append(node('p', 'ไม่พบชื่อ–นามสกุลที่ใกล้เคียง', 'muted'));
+  $('account-prev').disabled = accountPage === 0;
+  $('account-next').disabled = accounts.length < 21;
+  $('account-page').textContent = 'หน้า ' + (accountPage + 1);
 }
 
-function syncRoom() {
-  const form = fields($('manage-room'));
-  const room = rooms.find(({ id }) => String(id) === form.id.value);
-  form.name.value = room?.name ?? '';
-  form.teacher.value = room?.teacher_id ?? '';
+function accountChoice(account) {
+  const choice = node('button', '', 'account-choice');
+  choice.type = 'button';
+  const status = !account.active ? 'ปิดใช้งาน' : account.waiting ? 'รอเข้าใช้ครั้งแรก' : 'เปิดใช้งาน';
+  const name = [account.first_name, account.last_name].filter(Boolean).join(' ');
+  choice.append(node('strong', name || account.email), node('span', account.email, 'account-email'),
+    node('span', roleNames[account.role], 'badge'), node('small', status));
+  choice.onclick = () => openAccount(account);
+  return choice;
 }
 
-function syncUserRoom() {
-  const form = fields($('manage-user'));
-  $('user-room').hidden = form.role.value !== 'student';
-  form.room.required = form.role.value === 'student';
+function openAccount(account) {
+  accountEditing = Boolean(account);
+  $('account-rows').replaceChildren();
+  $('account-error').hidden = true;
+  $('add-account-row').hidden = accountEditing;
+  $('account-edit-title').textContent = account ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี';
+  const row = appendAccountRow(account);
+  $('account-dialog').showModal();
+  row.querySelector(account ? '[name=full_name]' : '[name=email]').focus();
+}
+
+function appendAccountRow(account) {
+  const row = $('account-row-template').content.firstElementChild.cloneNode(true);
+  const email = row.querySelector('[name=email]');
+  if (account) {
+    email.value = account.email;
+    email.readOnly = true;
+    row.querySelector('[name=full_name]').value = [account.first_name, account.last_name].filter(Boolean).join(' ');
+    row.querySelector('[name=role]').value = account.role;
+  }
+  row.querySelector('.remove-account-row').onclick = () => {
+    row.remove();
+    syncAccountRows();
+    $('add-account-row').focus();
+  };
+  $('account-rows').append(row);
+  syncAccountRows();
+  return row;
+}
+
+function syncAccountRows() {
+  const count = $('account-rows').childElementCount;
+  $('add-account-row').disabled = count >= 25;
+  for (const remove of $('account-rows').querySelectorAll('.remove-account-row')) {
+    remove.hidden = count <= 1;
+  }
 }
 
 function encodeFile(file) {
@@ -321,30 +368,72 @@ submit('review', async (form) => {
   $('review-error').hidden = false;
 });
 
-fields($('manage-room')).id.onchange = syncRoom;
-fields($('manage-user')).role.onchange = syncUserRoom;
-syncUserRoom();
-submit('manage-room', async (form) => {
-  result(await client.rpc('save_classroom', {
-    room_id: form.id.value || null, room_name: form.name.value, assigned_teacher: form.teacher.value || null,
-  }));
-  notice('บันทึกห้องเรียนแล้ว');
-  await loadAdmin();
-  await loadRecords();
+$('new-account').onclick = () => openAccount();
+$('clear-account').onclick = () => $('account-dialog').close();
+$('add-account-row').onclick = () => appendAccountRow().querySelector('[name=email]').focus();
+$('account-dialog').oncancel = (event) => {
+  if ($('save-accounts').disabled) event.preventDefault();
+};
+$('account-picker').ontoggle = () => {
+  if ($('account-picker').open && profile?.role === 'admin') {
+    void loadAdmin().catch((error) => notice(error.message, true));
+  }
+};
+function refreshAccountSearch() {
+  clearTimeout(accountSearchTimer);
+  accountPage = 0;
+  void loadAdmin().catch((error) => notice(error.message, true));
+}
+$('search-accounts').onsubmit = (event) => {
+  event.preventDefault();
+  refreshAccountSearch();
+};
+fields($('search-accounts')).query.addEventListener('input', () => {
+  clearTimeout(accountSearchTimer);
+  ++accountListVersion;
+  $('account-prev').disabled = true;
+  $('account-next').disabled = true;
+  accountSearchTimer = setTimeout(refreshAccountSearch, 180);
 });
-submit('manage-user', async (form) => {
-  result(await client.rpc('save_profile', {
-    account_email: form.email.value, display_name: form.name.value, account_role: form.role.value,
-    room_id: form.role.value === 'student' ? form.room.value : null, enabled: form.active.checked,
+for (const [id, offset] of [['account-prev', -1], ['account-next', 1]]) {
+  $(id).onclick = async () => {
+    const previous = accountPage;
+    accountPage = Math.max(0, accountPage + offset);
+    try { await loadAdmin(); } catch (error) {
+      accountPage = previous;
+      notice(error.message, true);
+    }
+  };
+}
+submit('manage-user', async () => {
+  const rows = Array.from($('account-rows').children, (row) => ({
+    email: row.querySelector('[name=email]').value.trim(),
+    full_name: row.querySelector('[name=full_name]').value.trim(),
+    role: row.querySelector('[name=role]').value,
+    editing: accountEditing,
   }));
-  $('manage-user').reset();
-  syncUserRoom();
-  notice('บันทึกบัญชีแล้ว');
-  await loadAdmin();
+  $('account-error').hidden = true;
+  const controls = [...$('manage-user').elements].filter((element) => !element.disabled);
+  controls.forEach((element) => { element.disabled = true; });
+  try {
+    result(await client.rpc('save_school_accounts', { account_rows: rows }));
+  } finally {
+    controls.forEach((element) => { element.disabled = false; });
+  }
+  $('account-dialog').close();
+  fields($('search-accounts')).query.value = rows.length === 1 ? rows[0].full_name : '';
+  accountPage = 0;
+  notice('บันทึกแล้ว ' + rows.length + ' บัญชี');
+  if ($('account-picker').open) {
+    await loadAdmin().catch((error) => notice(error.message, true));
+  }
+  else $('account-picker').open = true;
+}, (error) => {
+  $('account-error').textContent = error.message;
+  $('account-error').hidden = false;
 });
 
 async function start() {
-  $('school').textContent = config.schoolName;
   document.title = config.schoolName;
   if (!config.supabaseUrl || !config.supabaseKey) {
     notice('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณาตั้งค่า Supabase ในไฟล์ config.js ตามคู่มือติดตั้ง');

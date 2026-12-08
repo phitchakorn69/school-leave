@@ -5,19 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=account-dialog">
 </head>
 <body>
   <header class="bar">
     <div class="container header-inner">
-      <div class="brand"><span class="mark" aria-hidden="true">ล.</span><strong id="school">ระบบลาโรงเรียน</strong></div>
+      <div class="brand" aria-label="มหาวิทยาลัยนอร์ทกรุงเทพ">
+        <img src="./nbu-logo.png" alt="North Bangkok University" width="447" height="447">
+      </div>
       <button type="button" class="secondary" id="logout" hidden>ออกจากระบบ</button>
     </div>
   </header>
   <main class="container">
     <section class="hero">
-      <div><p id="identity">บริการสำหรับนักเรียนและบุคลากร</p><h1 id="heading">ระบบลาโรงเรียน</h1>
-      </div>
+      <div><p id="identity">บริการสำหรับนักเรียนและบุคลากร</p><h1 id="heading">ระบบลาโรงเรียน</h1></div>
     </section>
     <p class="notice" id="notice" role="status" aria-live="polite">กำลังเปิดระบบ…</p>
     <section class="panel auth" id="login-view" hidden>
@@ -39,7 +40,7 @@
           <button>ส่งใบลา</button>
         </form>
       </section>
-      <section class="panel">
+      <section class="panel" id="leave-view" hidden>
         <h2 id="list-title">รายการใบลา</h2>
         <form id="filter" class="filters">
           <label>สถานะ<select name="status"><option value="">ทุกสถานะ</option><option value="pending">รอพิจารณา</option><option value="approved">อนุมัติ</option><option value="rejected">ปฏิเสธ</option></select></label>
@@ -52,29 +53,43 @@
         <div class="actions paging"><button id="prev" class="secondary" type="button">ก่อนหน้า</button><span id="page"></span><button id="next" class="secondary" type="button">ถัดไป</button></div>
       </section>
       <section class="panel" id="admin-view" hidden>
-        <h2>จัดการสิทธิ์การใช้งาน</h2>
-        <div class="grid">
-          <form id="manage-room">
-            <h3>ห้องเรียน</h3>
-            <label>เลือกรายการ<select name="id"></select></label>
-            <label>ชื่อห้อง<input name="name" required maxlength="80"></label>
-            <label>ครูประจำชั้น<select name="teacher"></select></label>
-            <button>บันทึกห้องเรียน</button>
-          </form>
-          <form id="manage-user">
-            <h3>บัญชีและสิทธิ์</h3>
-            <label>อีเมลโรงเรียนของผู้ที่เคยเข้าสู่ระบบแล้ว<input name="email" type="email" required></label>
-            <label>ชื่อ–นามสกุล<input name="name" maxlength="120" required></label>
-            <label>บทบาท<select name="role"><option value="student">นักเรียน</option><option value="teacher">อาจารย์</option><option value="admin">เจ้าหน้าที่</option></select></label>
-            <label id="user-room">ห้องเรียน<select name="room"></select></label>
-            <label class="check"><input type="checkbox" name="active" checked> เปิดใช้งานบัญชี</label>
-            <button>บันทึกบัญชี</button>
-          </form>
+        <div class="accounts-heading">
+          <h2>จัดการสิทธิ์การใช้งาน</h2>
         </div>
-        <details><summary>รายชื่อบัญชีในระบบ</summary><ul id="directory"></ul></details>
+        <details class="account-picker" id="account-picker" open>
+          <summary id="account-summary">รายชื่อบัญชีในระบบ</summary>
+          <div class="picker-body">
+            <form id="search-accounts" class="account-search">
+              <label>ค้นหาด้วยชื่อ–นามสกุล<input name="query" type="search" maxlength="120" placeholder="พิมพ์ชื่อหรือนามสกุล" autocomplete="off"></label>
+            </form>
+            <div id="directory" class="account-results"></div>
+            <div class="actions paging"><button type="button" class="secondary" id="account-prev" disabled>ก่อนหน้า</button><span id="account-page" role="status"></span><button type="button" class="secondary" id="account-next" disabled>ถัดไป</button></div>
+          </div>
+        </details>
+        <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" title="เพิ่มบัญชี">+</button>
       </section>
     </div>
   </main>
+  <dialog id="account-dialog" aria-labelledby="account-edit-title">
+    <form id="manage-user">
+      <h2 id="account-edit-title">เพิ่มบัญชี</h2>
+      <div id="account-rows"></div>
+      <button class="secondary" type="button" id="add-account-row">+ เพิ่มอีกคน</button>
+      <p id="account-error" role="alert" hidden></p>
+      <div class="actions account-footer">
+        <button type="button" class="secondary" id="clear-account">ยกเลิก</button>
+        <button type="submit" id="save-accounts">บันทึกบัญชี</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="account-row-template">
+    <div class="account-fields">
+      <label>อีเมล(northbkk.ac.th)<input name="email" type="email" autocomplete="off" maxlength="254" required></label>
+      <label>ชื่อ–นามสกุล<input name="full_name" maxlength="120" required></label>
+      <label>บทบาท<select name="role"><option value="admin">เจ้าหน้าที่</option><option value="teacher">อาจารย์</option><option value="student" selected>นักเรียน</option></select></label>
+      <button type="button" class="secondary remove-account-row" aria-label="เอาแถวนี้ออก" title="เอาแถวนี้ออก">×</button>
+    </div>
+  </template>
   <dialog id="review-dialog">
     <form id="review">
       <h2>พิจารณาใบลา</h2>
@@ -85,6 +100,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=three-roles"></script>
+  <script type="module" src="./app.js?v=account-dialog"></script>
 </body>
 </html>
