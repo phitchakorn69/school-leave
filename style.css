@@ -104,17 +104,20 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 .room-list-table, .subject-list-table { table-layout: fixed; }
 .room-primary { width: 32%; }
 .room-year { width: 8%; }
-.activity-date { width: 17%; }
+.activity-date { width: 142px; }
 .teacher-name-col { width: 11%; }
 .course-code { width: 16%; }
-.course-primary { width: 56%; }
+.course-primary { width: auto; }
 .course-table td { overflow-wrap: anywhere; }
 .course-table td.activity-date-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
-#managed-room-field { margin: 0; }
-#managed-room-field label { margin-top: 8px; }
+.course-student-rows { display: grid; gap: 8px; margin: 8px 0; }
+.course-student-record { display: grid; gap: 6px; }
+.course-student-match { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.course-student-match span { overflow-wrap: anywhere; }
 .course-table th, .course-table td { border-bottom: 1px solid var(--line); padding: .7rem .75rem; }
 .course-table th { background: #edf5ff; color: #173d76; }
-.date-table-header { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.date-table-header { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; white-space: nowrap; }
+.date-table-header details { flex: 0 0 auto; }
 .course-filter { position: relative; margin: 0; }
 .course-filter summary { display: grid; place-items: center; width: 30px; height: 30px; background: white; border: 1px solid var(--line); border-radius: 7px; list-style: none; }
 .course-filter summary::-webkit-details-marker { display: none; }

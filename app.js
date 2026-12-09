@@ -27,6 +27,7 @@ let adminSection = 'accounts';
 let activityVersion = 0;
 let managedKind;
 let managedItem;
+const courseStudentMatches = new WeakMap();
 let courseSort = 'quiet';
 const activityLabels = { rooms: 'จัดการห้อง', subjects: 'จัดการรายวิชา' };
 const itemLabels = { rooms: 'ห้อง', subjects: 'รายวิชา' };
@@ -489,10 +490,20 @@ async function changeManagedItem(section, item, operation, form) {
     return;
   }
   if (section === 'subjects' && operation === 'save') {
-    result(await client.rpc('save_school_course_details', {
+    const studentCodes = [];
+    for (const row of $('course-student-rows').children) {
+      const input = row.querySelector('input');
+      if (!input.value.trim()) continue;
+      const match = courseStudentMatches.get(row);
+      if (!match || match.code !== input.value.trim().toUpperCase()) {
+        input.focus();
+        throw Error('กรุณาตรวจรหัสนักศึกษาให้ถูกต้องก่อนบันทึก');
+      }
+      if (!studentCodes.includes(match.code)) studentCodes.push(match.code);
+    }
+    result(await client.rpc('save_course_with_students', {
       course_id: item?.id ?? null, title: form.item_name.value, teacher: form.teacher_email.value || null,
-      classroom: form.course_room.value || null, code: form.item_code.value,
-      pasted_link: form.course_link.value,
+      code: form.item_code.value, pasted_link: form.course_link.value, student_codes: studentCodes,
     }));
     return;
   }
@@ -500,17 +511,17 @@ async function changeManagedItem(section, item, operation, form) {
     item_kind: section, item_id: item?.id ?? null, operation,
     item_name: form?.item_name.value ?? null,
     teacher_email: form?.teacher_email.value || null,
-    course_room: form?.course_room.value || null,
+    course_room: null,
     item_code: form?.item_code.value || null,
   }));
 }
 
 async function openManagedItem(section, item) {
   const roleVersion = authVersion;
-  const [roomList, availableTeachers] = await Promise.all([
-    section === 'subjects' ? client.rpc('list_managed_items', { item_kind: 'rooms' }).then(result) : [],
+  const [roster, availableTeachers] = await Promise.all([
+    section === 'subjects' && item ? client.rpc('list_course_students', { target_course: item.id }).then(result) : [],
     profile.role === 'admin'
-      ? client.rpc('list_teacher_choices').then(result)
+      ? client.rpc('course_account_choices').then(result)
       : client.rpc('get_teacher_contact', { account_email: signedInEmail }).then(result)
         .then((contact) => [{ email: signedInEmail, name: profile.full_name, phone: contact?.phone }]),
   ]);
@@ -539,7 +550,7 @@ async function openManagedItem(section, item) {
     teachers.push([item.owner_email, item.teacher_name || item.owner_email]);
   }
   optionList(form.teacher_email, 'เลือกอาจารย์', teachers);
-  form.teacher_email.value = item?.owner_email || (availableTeachers.length === 1 ? availableTeachers[0].email : '');
+  form.teacher_email.value = item?.owner_email || signedInEmail;
   form.teacher_email.disabled = archived || profile.role === 'teacher' || (!isRoom && Boolean(item));
   form.teacher_email.required = !form.teacher_email.disabled;
   $('managed-room-fields').hidden = !isRoom;
@@ -553,17 +564,18 @@ async function openManagedItem(section, item) {
     form[name].required = isRoom && !archived;
     form[name].readOnly = archived;
   }
-  $('managed-room-field').hidden = section !== 'subjects';
-  $('managed-room-field').open = false;
-  form.course_room.disabled = section !== 'subjects' || archived;
+  $('managed-students-field').hidden = isRoom;
+  $('course-student-rows').replaceChildren();
+  $('add-course-student').hidden = true;
+  if (!isRoom) {
+    if (roster.length) roster.forEach((student) => appendCourseStudent(student, archived));
+    else if (!archived) appendCourseStudent();
+  }
   const syncContacts = () => {
     const currentEmail = form.teacher_email.value;
     const teacher = availableTeachers.find((person) => person.email === currentEmail);
     form.course_email.value = currentEmail;
     form.course_phone.value = teacher?.phone ?? '';
-    const choices = roomList.filter((room) => room.owner_email?.toLowerCase() === currentEmail);
-    optionList(form.course_room, 'ยังไม่ผูกกับห้อง', choices.map((room) => [room.id, room.name]));
-    form.course_room.value = item?.classroom_id ?? '';
     if (isRoom) form.room_phone.value = item?.owner_email === currentEmail && item?.teacher_phone
       ? item.teacher_phone : teacher?.phone ?? '';
   };
@@ -577,6 +589,76 @@ async function openManagedItem(section, item) {
   $('managed-error').hidden = true;
   $('managed-feedback').hidden = true;
   $('managed-dialog').showModal();
+}
+
+function appendCourseStudent(student, archived = false) {
+  const row = node('div', '', 'course-student-record');
+  const label = node('label', 'รหัสนักศึกษา');
+  const input = node('input', '');
+  input.placeholder = 'กรอกรหัสนักศึกษา';
+  input.maxLength = 32;
+  input.autocomplete = 'off';
+  input.readOnly = archived;
+  label.append(input);
+  const summary = node('div', '', 'course-student-match');
+  summary.hidden = true;
+  row.append(label, summary);
+  $('course-student-rows').append(row);
+  const render = (match) => {
+    courseStudentMatches.set(row, match);
+    summary.hidden = !match;
+    summary.replaceChildren();
+    if (match) {
+      summary.append(node('strong', match.name), node('span', match.faculty),
+        node('span', match.major), node('span', match.email));
+      if (!archived) {
+        const remove = node('button', 'เอาออก', 'secondary');
+        remove.type = 'button';
+        remove.onclick = () => {
+          row.remove();
+          if (!$('course-student-rows').children.length) appendCourseStudent();
+          syncCourseStudentAdd();
+        };
+        summary.append(remove);
+      }
+    }
+    syncCourseStudentAdd();
+  };
+  let timer;
+  const lookup = async () => {
+    const code = input.value.trim();
+    if (!code) return;
+    try {
+      const match = result(await client.rpc('find_course_student', { student_code_input: code }));
+      if (row.isConnected && input.value.trim() === code) render(match);
+    } catch (error) {
+      if (row.isConnected && input.value.trim() === code) managedError(error);
+    }
+  };
+  input.oninput = () => {
+    clearTimeout(timer);
+    render(null);
+    timer = setTimeout(lookup, 300);
+  };
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      clearTimeout(timer);
+      void lookup();
+    }
+  };
+  if (student) {
+    input.value = student.code;
+    render(student);
+  }
+  return input;
+}
+
+function syncCourseStudentAdd() {
+  const rows = [...$('course-student-rows').children];
+  $('add-course-student').hidden = Boolean(managedItem?.archived_at) || rows.length >= 200 ||
+    !rows.some((row) => courseStudentMatches.get(row)) ||
+    rows.some((row) => !courseStudentMatches.get(row));
 }
 
 function managedError(error) {
@@ -674,6 +756,7 @@ submit('review', async (form) => {
 });
 
 $('new-account').onclick = () => void busy($('new-account'), () => openAccount());
+$('add-course-student').onclick = () => { appendCourseStudent().focus(); syncCourseStudentAdd(); };
 $('exit-course-room').onclick = () => $('student-course-dialog').close();
 fields($('student-intake')).schedule.onchange = syncIntakeSchedule;
 submit('student-intake', async () => {

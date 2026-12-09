@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=course-form-details">
+  <link rel="stylesheet" href="./style.css?v=course-students">
 </head>
 <body>
   <header class="bar">
@@ -215,10 +215,11 @@
         <label>เบอร์โทร<input name="course_phone" type="tel" readonly></label>
       </div>
       <label id="managed-course-link" hidden>ลิงก์<input name="course_link" type="url" inputmode="url" maxlength="2048" placeholder="https://"></label>
-      <details id="managed-room-field" hidden>
-        <summary>ผูกห้องกับรายวิชา (ถ้ามี)</summary>
-        <label>ห้องของรายวิชา<select name="course_room"></select></label>
-      </details>
+      <section id="managed-students-field" hidden>
+        <h3>เพิ่มนักศึกษา</h3>
+        <div id="course-student-rows" class="course-student-rows"></div>
+        <button id="add-course-student" type="button" class="secondary" hidden>+ เพิ่มนักศึกษาอีกคน</button>
+      </section>
       <p id="managed-error" role="alert" class="notice error" hidden></p>
       <div class="actions account-footer">
         <button type="button" id="archive-managed-item" class="danger" hidden></button>
@@ -256,6 +257,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=course-form-details"></script>
+  <script type="module" src="./app.js?v=course-students"></script>
 </body>
 </html>
