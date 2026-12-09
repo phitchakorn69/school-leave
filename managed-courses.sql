@@ -18,6 +18,9 @@ create table if not exists course_data.courses (
   archived_at timestamptz,
   primary key (owner_email, id)
 ) partition by list (owner_email);
+alter table course_data.teacher_tables enable row level security;
+alter table course_data.courses enable row level security;
+revoke all on course_data.teacher_tables, course_data.courses from public, anon, authenticated;
 alter table course_data.courses add column if not exists course_code text;
 update course_data.courses c set course_code = c.id::text where c.course_code is null;
 alter table course_data.courses alter column course_code set not null;

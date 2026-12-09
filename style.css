@@ -96,6 +96,23 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 @media (prefers-reduced-motion: reduce) { .logout-label { transition: none; } }
 .activity-list { display: grid; gap: 8px; margin-block: 12px 22px; }
 .activity-sort { max-width: 260px; }
+.managed-filters { margin-top: 14px; }
+.managed-filters .activity-sort { min-width: 210px; }
+.assign-room-student { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px; }
+.course-table-wrap { overflow-x: auto; padding-bottom: 8px; }
+.course-table { width: 100%; min-width: 550px; border-collapse: collapse; text-align: left; }
+.course-table th, .course-table td { border-bottom: 1px solid var(--line); padding: .7rem .75rem; }
+.course-table th { background: #edf5ff; color: #173d76; }
+.date-table-header { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.course-filter { position: relative; margin: 0; }
+.course-filter summary { display: grid; place-items: center; width: 30px; height: 30px; background: white; border: 1px solid var(--line); border-radius: 7px; list-style: none; }
+.course-filter summary::-webkit-details-marker { display: none; }
+.filter-icon { width: 13px; height: 13px; background: currentColor; clip-path: polygon(0 0,100% 0,61% 48%,61% 100%,39% 85%,39% 48%); }
+.course-filter-menu { position: absolute; z-index: 2; top: calc(100% + 5px); right: 0; display: grid; gap: 5px; width: max-content; padding: 6px; background: white; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 5px 16px #203c6020; }
+.course-filter-menu button { width: 100%; text-align: left; }
+.course-filter-menu button[aria-pressed="true"] { color: white; background: var(--blue); }
+.course-table-wrap:has(#course-filter[open]) { min-height: 160px; }
+.course-name-button { padding: .25rem 0; color: #154db6; background: transparent; text-align: start; }
 .activity-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .activity-row strong { margin-right: auto; overflow-wrap: anywhere; }
 .intake-grid { gap: 16px; }

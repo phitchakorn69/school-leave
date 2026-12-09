@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=sticky-header">
+  <link rel="stylesheet" href="./style.css?v=managed-items">
 </head>
 <body>
   <header class="bar">
@@ -75,6 +75,10 @@
         </div>
       </form>
     </section>
+    <section class="panel" id="student-courses" hidden>
+      <h2>ห้องรายวิชาของฉัน</h2>
+      <div id="student-course-list" class="activity-list"></div>
+    </section>
     <div id="workspace" hidden>
       <section class="panel" id="submit-view" hidden>
         <h2>ยื่นใบลา</h2>
@@ -106,6 +110,7 @@
         <div class="accounts-heading">
           <h2>จัดการสิทธิ์การใช้งาน</h2>
         </div>
+        <p id="teacher-access" hidden></p>
         <details class="account-picker" id="account-picker" open>
           <summary id="account-summary">รายชื่อบัญชีในระบบ</summary>
           <div class="picker-body">
@@ -119,14 +124,41 @@
         <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" title="เพิ่มบัญชี">+</button>
         </div>
         <div id="activity-panel" hidden>
-          <h2 id="activity-title"></h2>
-          <label class="activity-sort">เรียงตามกิจกรรม
-            <select id="activity-sort">
-              <option value="quiet">ยังไม่มีกิจกรรมก่อน</option>
-              <option value="recent">กิจกรรมล่าสุดก่อน</option>
-            </select>
-          </label>
+          <div class="accounts-heading">
+            <h2 id="activity-title"></h2>
+            <button type="button" id="add-managed-item"></button>
+          </div>
+          <div class="actions managed-filters">
+            <label class="activity-sort" id="room-activity-sort">เรียงตามกิจกรรม
+              <select id="activity-sort">
+                <option value="quiet">ยังไม่มีกิจกรรมก่อน</option>
+                <option value="recent">กิจกรรมล่าสุดก่อน</option>
+              </select>
+            </label>
+            <label class="check"><input id="show-archived-items" type="checkbox"> แสดงรายการที่ลบแล้ว</label>
+          </div>
           <div id="activity-entries" class="activity-list" aria-live="polite"></div>
+          <div class="course-table-wrap" id="course-table-wrap" hidden>
+            <table class="course-table" aria-label="รายวิชา">
+              <thead><tr>
+                <th scope="col">รหัสวิชา</th>
+                <th scope="col">ชื่อวิชา</th>
+                <th scope="col">
+                  <div class="date-table-header">วันที่แอคชั่น
+                    <details id="course-filter" class="course-filter">
+                      <summary aria-label="ตัวกรองวันที่แอคชั่น" title="ตัวกรองวันที่แอคชั่น"><span class="filter-icon" aria-hidden="true"></span></summary>
+                      <div class="course-filter-menu">
+                        <button type="button" class="secondary" id="course-sort-quiet" aria-pressed="true">ยังไม่มีกิจกรรมก่อน</button>
+                        <button type="button" class="secondary" id="course-sort-recent" aria-pressed="false">กิจกรรมล่าสุดก่อน</button>
+                      </div>
+                    </details>
+                  </div>
+                </th>
+                <th scope="col">ชื่ออาจารย์</th>
+              </tr></thead>
+              <tbody id="course-table-body"></tbody>
+            </table>
+          </div>
         </div>
       </section>
     </div>
@@ -143,6 +175,31 @@
         <button type="submit" id="save-accounts">บันทึกบัญชี</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="student-course-dialog" aria-labelledby="student-course-title">
+    <h2 id="student-course-title"></h2>
+    <p id="student-course-room"></p>
+    <button type="button" id="exit-course-room" class="secondary">ออกจากห้อง</button>
+  </dialog>
+  <dialog id="managed-dialog" aria-labelledby="managed-title">
+    <form id="manage-item">
+      <h2 id="managed-title"></h2>
+      <label id="managed-code-field" hidden>รหัสวิชา<input name="item_code" maxlength="40"></label>
+      <label id="managed-name-label">ชื่อ<input name="item_name" required maxlength="120"></label>
+      <label id="managed-owner-field" hidden>อีเมลอาจารย์<input name="teacher_email" type="email" maxlength="254"></label>
+      <label id="managed-room-field" hidden>ห้องของรายวิชา<select name="course_room"></select></label>
+      <p id="managed-error" role="alert" class="notice error" hidden></p>
+      <div class="actions account-footer">
+        <button type="button" id="archive-managed-item" class="danger" hidden></button>
+        <button type="button" id="close-managed-item" class="secondary">ปิด</button>
+        <button id="save-managed-item" type="submit">บันทึก</button>
+      </div>
+    </form>
+    <form id="assign-room-student" class="assign-room-student" hidden>
+      <label>อีเมลนักศึกษา<input name="student_email" type="email" maxlength="254" required></label>
+      <button type="submit" class="secondary">จัดเข้าห้อง</button>
+    </form>
+    <p id="managed-feedback" role="status" hidden></p>
   </dialog>
   <template id="account-row-template">
     <div class="account-fields">
@@ -162,6 +219,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=sticky-header"></script>
+  <script type="module" src="./app.js?v=managed-items"></script>
 </body>
 </html>

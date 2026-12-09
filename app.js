@@ -22,7 +22,11 @@ let selectedAccount;
 let signedInEmail = '';
 let adminSection = 'accounts';
 let activityVersion = 0;
+let managedKind;
+let managedItem;
+let courseSort = 'quiet';
 const activityLabels = { rooms: 'จัดการห้อง', subjects: 'จัดการรายวิชา' };
+const itemLabels = { rooms: 'ห้อง', subjects: 'รายวิชา' };
 let listVersion = 0;
 let authVersion = 0;
 let reviewId;
@@ -75,12 +79,15 @@ async function showSession(session, version) {
   ++activityVersion;
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
+  $('managed-dialog').close();
+  $('student-course-dialog').close();
   profile = null;
   submissionId = null;
   $('submit-leave').reset();
   $('review-dialog').close();
   $('workspace').hidden = true;
   $('student-intake-view').hidden = true;
+  $('student-courses').hidden = true;
   $('logout').hidden = !session;
   $('admin-nav').hidden = true;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
@@ -114,24 +121,29 @@ async function showSession(session, version) {
     if (version !== authVersion) return;
     notice();
     if (!studentIntake) openStudentIntake();
+    else await showStudentCourses(version);
     return;
   }
-  if (account.role === 'teacher') {
-    $('heading').textContent = 'หน้าอาจารย์';
-    notice();
-    return;
-  }
+  const isAdmin = account.role === 'admin';
+  if (!isAdmin) $('heading').textContent = 'หน้าอาจารย์';
   $('admin-view').hidden = false;
   $('admin-nav').hidden = false;
   $('workspace').hidden = false;
+  $('teacher-access').hidden = isAdmin;
+  $('teacher-access').textContent = signedInEmail + ' · ' + roleNames[account.role];
+  $('account-picker').hidden = !isAdmin;
+  $('new-account').hidden = !isAdmin;
+  $('show-archived-items').checked = false;
   await switchAdminSection('accounts');
   $('activity-sort').value = 'quiet';
+  courseSort = 'quiet';
+  syncCourseSort();
   accountPage = 0;
   $('account-picker').open = true;
   $('search-accounts').reset();
   $('directory').replaceChildren();
   notice();
-  await loadAdmin();
+  if (isAdmin) await loadAdmin();
 }
 
 async function loadRecords() {
@@ -316,6 +328,27 @@ function syncIntakeSchedule() {
   form.schedule_other.required = other;
 }
 
+async function showStudentCourses(version) {
+  const courses = result(await client.rpc('student_course_rooms'));
+  if (version !== authVersion) return;
+  const list = $('student-course-list');
+  list.replaceChildren(...courses.map((course) => {
+    const row = node('div', '', 'activity-row');
+    const enter = node('button', 'เข้าห้อง', 'secondary');
+    enter.type = 'button';
+    enter.onclick = () => void busy(enter, async () => {
+      result(await client.rpc('student_course_rooms', { open_course: course.id }));
+      if (version !== authVersion) return;
+      $('student-course-title').textContent = course.course_name;
+      $('student-course-room').textContent = course.room_name;
+      $('student-course-dialog').showModal();
+    });
+    row.append(node('strong', course.course_name), node('span', course.room_name, 'muted'), enter);
+    return row;
+  }));
+  $('student-courses').hidden = courses.length === 0;
+}
+
 async function switchAdminSection(section) {
   adminSection = section;
   ++activityVersion;
@@ -326,43 +359,141 @@ async function switchAdminSection(section) {
   }
   if (section === 'accounts') return;
   $('activity-title').textContent = activityLabels[section];
+  $('add-managed-item').textContent = '+ เพิ่ม' + itemLabels[section];
+  $('show-archived-items').checked = false;
+  $('room-activity-sort').hidden = section !== 'rooms';
+  $('course-table-wrap').hidden = section !== 'subjects';
+  $('activity-entries').hidden = section !== 'rooms';
+  $('course-filter').open = false;
   $('activity-entries').replaceChildren();
+  $('course-table-body').replaceChildren();
   await loadActivity();
 }
 
 async function loadActivity() {
   const version = ++activityVersion;
   const list = $('activity-entries');
-  if (adminSection !== 'rooms') {
-    list.replaceChildren(node('p', 'ยังไม่มีรายวิชาในระบบ', 'muted'));
-    return;
-  }
-  const response = await client.rpc('list_room_activity');
+  const section = adminSection;
+  const archived = $('show-archived-items').checked;
+  const response = await client.rpc('list_managed_items', {
+    item_kind: section, show_archived: archived,
+  });
   if (version !== activityVersion) return;
   const rows = result(response);
-  const recent = $('activity-sort').value === 'recent';
+  const recent = (section === 'subjects' ? courseSort : $('activity-sort').value) === 'recent';
   rows.sort((first, second) => {
     const firstTime = first.last_activity ? Date.parse(first.last_activity) : 0;
     const secondTime = second.last_activity ? Date.parse(second.last_activity) : 0;
     return recent ? secondTime - firstTime : firstTime - secondTime;
   });
-  list.replaceChildren(...rows.map(roomActivityRow));
-  if (!rows.length) list.append(node('p', 'ยังไม่มีห้องในระบบ', 'muted'));
+  if (section === 'subjects') {
+    renderCourseTable(rows, archived);
+    return;
+  }
+  list.replaceChildren(...rows.map((item) => managedItemRow(section, item)));
+  if (!rows.length) list.append(node('p', 'ยังไม่มี' + itemLabels[section] + (archived ? 'ที่ลบแล้ว' : 'ในระบบ'), 'muted'));
 }
 
-function roomActivityRow(room) {
+function managedItemRow(section, item) {
   const row = node('div', '', 'activity-row');
-  const view = node('button', 'ดูห้อง', 'secondary');
-  view.type = 'button';
-  view.setAttribute('aria-label', 'ดูห้อง ' + room.name);
-  view.onclick = () => void busy(view, async () => {
-    result(await client.rpc('record_admin_activity', { activity_section: 'rooms', viewed_room: room.id }));
-    if (adminSection !== 'rooms') return;
-    await loadActivity();
-  });
-  const lastActivity = room.last_activity ? timeFormat.format(new Date(room.last_activity)) : 'ยังไม่มีกิจกรรม';
-  row.append(node('strong', room.name), node('span', lastActivity, 'muted'), view);
+  const lastActivity = item.last_activity ? timeFormat.format(new Date(item.last_activity)) : 'ยังไม่มีกิจกรรม';
+  row.append(node('strong', item.name), node('span', lastActivity, 'muted'),
+    managedViewButton(section, item, 'ดู' + itemLabels[section], 'secondary'));
   return row;
+}
+
+function managedViewButton(section, item, label, css) {
+  const view = node('button', label, css);
+  view.type = 'button';
+  view.setAttribute('aria-label', 'ดู' + itemLabels[section] + ' ' + item.name);
+  view.onclick = () => void busy(view, async () => {
+    await changeManagedItem(section, item, 'view');
+    if (adminSection === section) await openManagedItem(section, item);
+  });
+  return view;
+}
+
+function renderCourseTable(rows, archived) {
+  const body = $('course-table-body');
+  body.replaceChildren(...rows.map((course) => {
+    const row = node('tr', '');
+    const name = node('td', '');
+    name.append(managedViewButton('subjects', course, course.name, 'course-name-button'));
+    row.append(node('td', course.course_code), name,
+      node('td', course.last_activity ? timeFormat.format(new Date(course.last_activity)) : 'ยังไม่มีกิจกรรม'),
+      node('td', course.teacher_name || '—'));
+    return row;
+  }));
+  if (!rows.length) {
+    const row = node('tr', '');
+    const cell = node('td', archived ? 'ไม่มีรายวิชาที่ลบแล้ว' : 'ยังไม่มีรายวิชาในระบบ', 'muted');
+    cell.colSpan = 4;
+    row.append(cell);
+    body.append(row);
+  }
+}
+
+function syncCourseSort() {
+  for (const order of ['quiet', 'recent']) $('course-sort-' + order).setAttribute('aria-pressed', String(courseSort === order));
+}
+
+async function changeManagedItem(section, item, operation, form) {
+  result(await client.rpc('change_managed_item', {
+    item_kind: section, item_id: item?.id ?? null, operation,
+    item_name: form?.item_name.value ?? null,
+    teacher_email: form?.teacher_email.value || null,
+    course_room: form?.course_room.value || null,
+    item_code: form?.item_code.value || null,
+  }));
+}
+
+async function openManagedItem(section, item) {
+  const roleVersion = authVersion;
+  const roomList = section === 'subjects'
+    ? result(await client.rpc('list_managed_items', { item_kind: 'rooms' })) : [];
+  if (roleVersion !== authVersion || section !== adminSection) return;
+  managedKind = section;
+  managedItem = item;
+  const editor = $('manage-item');
+  editor.reset();
+  $('assign-room-student').reset();
+  const form = fields(editor);
+  const archived = Boolean(item?.archived_at);
+  $('managed-title').textContent = (item ? '' : 'เพิ่ม') + itemLabels[section] + (item ? ' · ' + item.name : '');
+  form.item_name.value = item?.name ?? '';
+  form.item_name.maxLength = section === 'rooms' ? 80 : 120;
+  form.item_name.readOnly = archived;
+  $('managed-code-field').hidden = section !== 'subjects';
+  form.item_code.required = section === 'subjects' && !archived;
+  form.item_code.readOnly = archived;
+  form.item_code.value = item?.course_code ?? '';
+  form.teacher_email.value = item?.owner_email ?? '';
+  form.teacher_email.readOnly = archived || (section === 'subjects' && Boolean(item));
+  $('managed-owner-field').hidden = profile.role !== 'admin';
+  form.teacher_email.required = profile.role === 'admin' && section === 'subjects' && !archived;
+  $('managed-room-field').hidden = section !== 'subjects';
+  form.course_room.disabled = section !== 'subjects' || archived;
+  optionList(form.course_room, 'ยังไม่ผูกกับห้อง', roomList.map((room) => [room.id, room.name]));
+  form.course_room.value = item?.classroom_id ?? '';
+  $('archive-managed-item').hidden = !item;
+  $('archive-managed-item').textContent = (archived ? 'คืน' : 'ลบ') + itemLabels[section];
+  $('archive-managed-item').className = archived ? 'secondary' : 'danger';
+  $('save-managed-item').hidden = archived;
+  $('assign-room-student').hidden = section !== 'rooms' || !item || archived;
+  $('managed-error').hidden = true;
+  $('managed-feedback').hidden = true;
+  $('managed-dialog').showModal();
+}
+
+function managedError(error) {
+  $('managed-error').textContent = error.message;
+  $('managed-error').hidden = false;
+}
+
+async function finishManagedItem(message) {
+  $('managed-dialog').close();
+  notice(message);
+  await loadActivity().catch((error) => notice(error.message, true));
 }
 
 function encodeFile(file) {
@@ -449,6 +580,7 @@ submit('review', async (form) => {
 });
 
 $('new-account').onclick = () => openAccount();
+$('exit-course-room').onclick = () => $('student-course-dialog').close();
 fields($('student-intake')).schedule.onchange = syncIntakeSchedule;
 submit('student-intake', async () => {
   const version = authVersion;
@@ -468,6 +600,37 @@ for (const section of ['accounts', 'rooms', 'subjects']) {
   button.onclick = () => void busy(button, () => switchAdminSection(section));
 }
 $('activity-sort').onchange = () => void loadActivity().catch((error) => notice(error.message, true));
+for (const order of ['quiet', 'recent']) {
+  $('course-sort-' + order).onclick = () => {
+    courseSort = order;
+    syncCourseSort();
+    $('course-filter').open = false;
+    $('course-filter').querySelector('summary').focus();
+    void loadActivity().catch((error) => notice(error.message, true));
+  };
+}
+$('show-archived-items').onchange = $('activity-sort').onchange;
+$('add-managed-item').onclick = () => void busy($('add-managed-item'), () => openManagedItem(adminSection));
+$('close-managed-item').onclick = () => $('managed-dialog').close();
+submit('manage-item', async (form) => {
+  await changeManagedItem(managedKind, managedItem, 'save', form);
+  await finishManagedItem('บันทึก' + itemLabels[managedKind] + 'แล้ว');
+}, managedError);
+$('archive-managed-item').onclick = () => void busy($('archive-managed-item'), async () => {
+  if (!managedItem) return;
+  const action = managedItem.archived_at ? 'restore' : 'archive';
+  if (action === 'archive' && !window.confirm('ลบ ' + managedItem.name + ' ออกจากรายการ? สามารถคืนได้ภายหลัง')) return;
+  await changeManagedItem(managedKind, managedItem, action);
+  await finishManagedItem((action === 'archive' ? 'ลบ' : 'คืน') + itemLabels[managedKind] + 'แล้ว');
+}, managedError);
+submit('assign-room-student', async (form) => {
+  if (!managedItem || managedKind !== 'rooms') return;
+  result(await client.rpc('assign_student_room', { room_id: managedItem.id, student_email: form.student_email.value }));
+  $('managed-error').hidden = true;
+  $('managed-feedback').textContent = 'จัดนักศึกษาเข้าห้องแล้ว';
+  $('managed-feedback').hidden = false;
+  form.student_email.value = '';
+}, managedError);
 $('remove-account').onclick = () => void busy($('remove-account'), async () => {
   const account = selectedAccount;
   if (!account) return;
