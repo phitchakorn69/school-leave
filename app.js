@@ -84,6 +84,8 @@ async function showSession(session, version) {
   ++activityVersion;
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
+  $('tester-dialog').close();
+  setAddOptions(false);
   $('managed-dialog').close();
   $('student-course-dialog').close();
   profile = null;
@@ -109,6 +111,7 @@ async function showSession(session, version) {
     }
     $('heading').textContent = role === 'teacher' ? 'หน้าอาจารย์' : 'หน้านักศึกษา';
     $('identity').textContent = (session.user.user_metadata.full_name || signedInEmail.split('@')[0]) + ' · ผู้ทดสอบ';
+    $('tester-view').querySelector('h2').textContent = roleNames[role] + ' · ผู้ทดลอง';
     $('tester-view').hidden = false;
     notice();
     return;
@@ -150,7 +153,7 @@ async function showSession(session, version) {
   $('teacher-access').hidden = isAdmin;
   $('teacher-access').textContent = signedInEmail + ' · ' + roleNames[account.role];
   $('account-picker').hidden = !isAdmin;
-  $('new-account').hidden = !isAdmin;
+  $('account-add-control').hidden = !isAdmin;
   $('show-archived-items').checked = false;
   await switchAdminSection('accounts');
   $('activity-sort').value = 'quiet';
@@ -492,7 +495,7 @@ function activityDateCell(timestamp) {
 }
 
 function teacherNameCell(name) {
-  const cell = node('td', name?.trim().split(/\s+/)[0] || '—');
+  const cell = node('td', name?.trim() || '—', 'person-name-cell');
   if (name) cell.title = name;
   return cell;
 }
@@ -770,7 +773,75 @@ submit('review', async (form) => {
   $('review-error').hidden = false;
 });
 
-$('new-account').onclick = () => void busy($('new-account'), () => openAccount());
+function setAddOptions(open) {
+  $('account-add-options').hidden = !open;
+  $('new-account').setAttribute('aria-expanded', String(open));
+}
+
+const addControl = $('account-add-control');
+addControl.onpointerenter = (event) => {
+  if (event.pointerType === 'mouse') setAddOptions(true);
+};
+addControl.onpointerleave = () => {
+  if (!$('account-add-options').contains(document.activeElement)) setAddOptions(false);
+};
+$('new-account').onclick = (event) => {
+  setAddOptions(true);
+  if (!event.detail) $('add-main-account').focus();
+};
+addControl.onkeydown = (event) => {
+  if (event.key !== 'Escape') return;
+  setAddOptions(false);
+  $('new-account').focus();
+};
+document.addEventListener('pointerdown', (event) => {
+  if (!addControl.contains(event.target)) setAddOptions(false);
+});
+$('add-main-account').onclick = () => {
+  setAddOptions(false);
+  void busy($('add-main-account'), () => openAccount());
+};
+
+const testerForm = $('manage-tester');
+const testerStudentFields = $('student-intake').querySelector('.intake-grid').cloneNode(true);
+testerStudentFields.querySelector('[name=email]').closest('label').remove();
+const testerScheduleOther = testerStudentFields.querySelector('[name=schedule_other]');
+testerScheduleOther.closest('label').removeAttribute('id');
+$('tester-student').append(testerStudentFields);
+
+function syncTesterFields() {
+  const student = testerForm.elements.role.value === 'student';
+  $('tester-student').hidden = $('tester-student').disabled = !student;
+  $('tester-teacher').hidden = $('tester-teacher').disabled = student;
+  const other = student && testerForm.elements.schedule.value === 'other';
+  testerScheduleOther.closest('label').hidden = !other;
+  testerScheduleOther.required = other;
+}
+testerForm.elements.role.onchange = syncTesterFields;
+testerForm.elements.schedule.onchange = syncTesterFields;
+$('add-tester-account').onclick = () => {
+  setAddOptions(false);
+  testerForm.reset();
+  syncTesterFields();
+  $('tester-error').hidden = true;
+  $('tester-dialog').showModal();
+};
+$('close-tester').onclick = () => $('tester-dialog').close();
+$('tester-dialog').onclose = () => testerForm.reset();
+submit('manage-tester', async () => {
+  $('tester-error').hidden = true;
+  const body = Object.fromEntries(new FormData(testerForm));
+  const { error } = await client.functions.invoke('create-school-tester', { body });
+  if (error) {
+    const details = await error.context?.json?.().catch(() => null);
+    throw Error(details?.message || 'เชื่อมต่อระบบสร้างบัญชีผู้ทดลองไม่สำเร็จ');
+  }
+  $('tester-dialog').close();
+  notice('สร้างบัญชีผู้ทดลองแล้ว');
+}, (error) => {
+  $('tester-error').textContent = error.message;
+  $('tester-error').hidden = false;
+});
 $('add-course-student').onclick = () => { appendCourseStudent().focus(); syncCourseStudentAdd(); };
 $('exit-course-room').onclick = () => $('student-course-dialog').close();
 fields($('student-intake')).schedule.onchange = syncIntakeSchedule;

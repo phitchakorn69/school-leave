@@ -100,12 +100,14 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 .managed-filters .activity-sort { min-width: 210px; }
 .assign-room-student { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px; }
 .course-table-wrap { overflow-x: auto; padding-bottom: 8px; }
-.course-table { width: 100%; min-width: 550px; border-collapse: collapse; text-align: left; }
+.course-table { width: 100%; min-width: 620px; border-collapse: collapse; text-align: left; }
 .room-list-table, .subject-list-table { table-layout: fixed; }
-.room-primary { width: 32%; }
+.room-primary { width: 27%; }
 .room-year { width: 8%; }
 .activity-date { width: 142px; }
-.teacher-name-col { width: 11%; }
+.teacher-name-col { width: 148px; }
+.course-table th:last-child { white-space: nowrap; }
+.course-table .person-name-cell { max-width: 148px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .course-code { width: 16%; }
 .course-primary { width: auto; }
 .course-table td { overflow-wrap: anywhere; }
@@ -155,3 +157,9 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 @media (prefers-reduced-motion: reduce) {
   .tester-login[open] form { animation: none; }
 }
+
+.account-add-control { position: fixed; z-index: 3; right: max(20px, calc((100vw - 1050px) / 2)); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; justify-items: end; }
+.account-add-control .floating-add { position: static; }
+.account-add-options { display: grid; gap: 6px; padding: 8px 8px 12px; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.account-add-options button { width: 100%; text-align: left; }
+#manage-tester fieldset { margin: 1rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=owner-and-login">
+  <link rel="stylesheet" href="./style.css?v=tester-accounts">
 </head>
 <body>
   <header class="bar">
@@ -132,7 +132,13 @@
             <div class="actions paging"><button type="button" class="secondary" id="account-prev" disabled>ก่อนหน้า</button><span id="account-page" role="status"></span><button type="button" class="secondary" id="account-next" disabled>ถัดไป</button></div>
           </div>
         </details>
-        <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" title="เพิ่มบัญชี">+</button>
+        <div class="account-add-control" id="account-add-control" hidden>
+          <div id="account-add-options" class="account-add-options" hidden>
+            <button type="button" id="add-main-account" class="secondary">จัดการสิทธิ์ใช้งาน</button>
+            <button type="button" id="add-tester-account" class="secondary">จัดการสิทธิ์ผู้ทดลอง</button>
+          </div>
+          <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" aria-expanded="false" aria-controls="account-add-options">+</button>
+        </div>
         </div>
         <div id="activity-panel" hidden>
           <div class="accounts-heading">
@@ -160,7 +166,7 @@
                     </details>
                   </div>
                 </th>
-                <th scope="col">ชื่ออาจารย์</th>
+                <th scope="col">ชื่อ-นามสกุล</th>
               </tr></thead>
               <tbody id="room-table-body"></tbody>
             </table>
@@ -182,7 +188,7 @@
                     </details>
                   </div>
                 </th>
-                <th scope="col">ชื่ออาจารย์</th>
+                <th scope="col">ชื่อ-นามสกุล</th>
               </tr></thead>
               <tbody id="course-table-body"></tbody>
             </table>
@@ -196,6 +202,31 @@
       </section>
     </div>
   </main>
+  <dialog id="tester-dialog" aria-labelledby="tester-title">
+    <form id="manage-tester">
+      <h2 id="tester-title">จัดการสิทธิ์ผู้ทดลอง</h2>
+      <div class="grid intake-grid">
+        <label>User<input name="username" autocomplete="off" pattern="[A-Za-z0-9._&#92;x2d]{3,32}" required></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+        <label>อีเมลติดต่อ<input name="contact" maxlength="160"></label>
+        <label>บทบาท<select name="role"><option value="teacher">อาจารย์</option><option value="student">นักเรียน</option></select></label>
+      </div>
+      <fieldset id="tester-teacher" class="grid intake-grid">
+        <legend>ข้อมูลอาจารย์</legend>
+        <label>ชื่อ–นามสกุล<input name="full_name" maxlength="120" required></label>
+        <label>เบอร์โทรศัพท์<input name="phone" type="tel" maxlength="24" required></label>
+        <label>คณะ/สาขา<input name="affiliation" maxlength="150" required></label>
+      </fieldset>
+      <fieldset id="tester-student" hidden disabled>
+        <legend>ข้อมูลนักเรียน</legend>
+      </fieldset>
+      <p id="tester-error" class="notice error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="close-tester" class="secondary">ยกเลิก</button>
+        <button type="submit">สร้างบัญชีผู้ทดลอง</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="account-dialog" aria-labelledby="account-edit-title">
     <form id="manage-user">
       <h2 id="account-edit-title">เพิ่มบัญชี</h2>
@@ -273,6 +304,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=owner-and-login"></script>
+  <script type="module" src="./app.js?v=tester-accounts"></script>
 </body>
 </html>
