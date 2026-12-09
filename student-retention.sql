@@ -38,6 +38,7 @@ begin
       delete from public.pending_school_accounts a where a.email=student.email;
       select t.table_name into partition_name from course_data.teacher_tables t where t.owner_email=student.email;
       if partition_name is not null then
+        delete from course_data.courses c where c.owner_email=student.email;
         execute format('drop table course_data.%I', partition_name);
         delete from course_data.teacher_tables t where t.owner_email=student.email;
       end if;
