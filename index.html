@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=managed-items">
+  <link rel="stylesheet" href="./style.css?v=room-teacher-details">
 </head>
 <body>
   <header class="bar">
@@ -126,18 +126,33 @@
         <div id="activity-panel" hidden>
           <div class="accounts-heading">
             <h2 id="activity-title"></h2>
-            <button type="button" id="add-managed-item"></button>
+            <button type="button" id="add-managed-item" class="floating-add">+</button>
           </div>
           <div class="actions managed-filters">
-            <label class="activity-sort" id="room-activity-sort">เรียงตามกิจกรรม
-              <select id="activity-sort">
-                <option value="quiet">ยังไม่มีกิจกรรมก่อน</option>
-                <option value="recent">กิจกรรมล่าสุดก่อน</option>
-              </select>
-            </label>
             <label class="check"><input id="show-archived-items" type="checkbox"> แสดงรายการที่ลบแล้ว</label>
           </div>
-          <div id="activity-entries" class="activity-list" aria-live="polite"></div>
+          <div class="course-table-wrap" id="room-table-wrap" hidden>
+            <table class="course-table" aria-label="ห้องเรียน">
+              <thead><tr>
+                <th scope="col">คณะ</th><th scope="col">สาขา</th><th scope="col">ปี</th>
+                <th scope="col">
+                  <div class="date-table-header">วันที่แอคชั่น
+                    <details id="room-filter-menu" class="course-filter">
+                      <summary aria-label="ตัวกรองวันที่แอคชั่นของห้อง" title="ตัวกรองวันที่แอคชั่น"><span class="filter-icon" aria-hidden="true"></span></summary>
+                      <div class="course-filter-menu">
+                        <select id="activity-sort" aria-label="เรียงตามกิจกรรมของห้อง">
+                          <option value="quiet">ยังไม่มีกิจกรรมก่อน</option>
+                          <option value="recent">กิจกรรมล่าสุดก่อน</option>
+                        </select>
+                      </div>
+                    </details>
+                  </div>
+                </th>
+                <th scope="col">ชื่ออาจารย์</th>
+              </tr></thead>
+              <tbody id="room-table-body"></tbody>
+            </table>
+          </div>
           <div class="course-table-wrap" id="course-table-wrap" hidden>
             <table class="course-table" aria-label="รายวิชา">
               <thead><tr>
@@ -185,8 +200,14 @@
     <form id="manage-item">
       <h2 id="managed-title"></h2>
       <label id="managed-code-field" hidden>รหัสวิชา<input name="item_code" maxlength="40"></label>
-      <label id="managed-name-label">ชื่อ<input name="item_name" required maxlength="120"></label>
-      <label id="managed-owner-field" hidden>อีเมลอาจารย์<input name="teacher_email" type="email" maxlength="254"></label>
+      <label id="managed-name-label">ชื่อรายวิชา<input name="item_name" maxlength="120"></label>
+      <div id="managed-room-fields" class="grid" hidden>
+        <label>คณะ<input name="room_faculty" maxlength="120"></label>
+        <label>สาขา<input name="room_major" maxlength="120"></label>
+        <label>ปี<input name="room_year" type="number" min="1" max="20" step="1"></label>
+      </div>
+      <label id="managed-owner-field"><span id="managed-owner-label">ชื่อ–นามสกุล</span><select name="teacher_email"></select></label>
+      <label id="managed-phone-field" hidden>เบอร์โทร<input name="room_phone" type="tel" maxlength="24" autocomplete="tel"></label>
       <label id="managed-room-field" hidden>ห้องของรายวิชา<select name="course_room"></select></label>
       <p id="managed-error" role="alert" class="notice error" hidden></p>
       <div class="actions account-footer">
@@ -207,6 +228,12 @@
       <label>ชื่อ–นามสกุล<input name="full_name" maxlength="120" required></label>
       <label>บทบาท<select name="role"><option value="admin">เจ้าหน้าที่</option><option value="teacher">อาจารย์</option><option value="student" selected>นักเรียน</option></select></label>
       <button type="button" class="secondary remove-account-row" aria-label="เอาแถวนี้ออก" title="เอาแถวนี้ออก">×</button>
+      <div class="teacher-extras" aria-hidden="true">
+        <div class="teacher-extra-fields">
+          <label>เบอร์โทร<input name="phone" type="tel" maxlength="24" autocomplete="tel" disabled></label>
+          <label>คณะ/สาขาที่สังกัด<input name="affiliation" maxlength="150" disabled></label>
+        </div>
+      </div>
     </div>
   </template>
   <dialog id="review-dialog">
@@ -219,6 +246,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=managed-items"></script>
+  <script type="module" src="./app.js?v=room-teacher-details"></script>
 </body>
 </html>
