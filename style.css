@@ -101,6 +101,17 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
 .assign-room-student { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px; }
 .course-table-wrap { overflow-x: auto; padding-bottom: 8px; }
 .course-table { width: 100%; min-width: 550px; border-collapse: collapse; text-align: left; }
+.room-list-table, .subject-list-table { table-layout: fixed; }
+.room-primary { width: 32%; }
+.room-year { width: 8%; }
+.activity-date { width: 17%; }
+.teacher-name-col { width: 11%; }
+.course-code { width: 16%; }
+.course-primary { width: 56%; }
+.course-table td { overflow-wrap: anywhere; }
+.course-table td.activity-date-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#managed-room-field { margin: 0; }
+#managed-room-field label { margin-top: 8px; }
 .course-table th, .course-table td { border-bottom: 1px solid var(--line); padding: .7rem .75rem; }
 .course-table th { background: #edf5ff; color: #173d76; }
 .date-table-header { display: flex; align-items: center; gap: 8px; white-space: nowrap; }

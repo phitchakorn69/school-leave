@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=room-teacher-details">
+  <link rel="stylesheet" href="./style.css?v=course-form-details">
 </head>
 <body>
   <header class="bar">
@@ -132,7 +132,8 @@
             <label class="check"><input id="show-archived-items" type="checkbox"> แสดงรายการที่ลบแล้ว</label>
           </div>
           <div class="course-table-wrap" id="room-table-wrap" hidden>
-            <table class="course-table" aria-label="ห้องเรียน">
+            <table class="course-table room-list-table" aria-label="ห้องเรียน">
+              <colgroup><col class="room-primary"><col class="room-primary"><col class="room-year"><col class="activity-date"><col class="teacher-name-col"></colgroup>
               <thead><tr>
                 <th scope="col">คณะ</th><th scope="col">สาขา</th><th scope="col">ปี</th>
                 <th scope="col">
@@ -154,7 +155,8 @@
             </table>
           </div>
           <div class="course-table-wrap" id="course-table-wrap" hidden>
-            <table class="course-table" aria-label="รายวิชา">
+            <table class="course-table subject-list-table" aria-label="รายวิชา">
+              <colgroup><col class="course-code"><col class="course-primary"><col class="activity-date"><col class="teacher-name-col"></colgroup>
               <thead><tr>
                 <th scope="col">รหัสวิชา</th>
                 <th scope="col">ชื่อวิชา</th>
@@ -205,10 +207,18 @@
         <label>คณะ<input name="room_faculty" maxlength="120"></label>
         <label>สาขา<input name="room_major" maxlength="120"></label>
         <label>ปี<input name="room_year" type="number" min="1" max="20" step="1"></label>
+        <label id="managed-phone-field">เบอร์โทร<input name="room_phone" type="tel" maxlength="24" autocomplete="tel"></label>
       </div>
-      <label id="managed-owner-field"><span id="managed-owner-label">ชื่อ–นามสกุล</span><select name="teacher_email"></select></label>
-      <label id="managed-phone-field" hidden>เบอร์โทร<input name="room_phone" type="tel" maxlength="24" autocomplete="tel"></label>
-      <label id="managed-room-field" hidden>ห้องของรายวิชา<select name="course_room"></select></label>
+      <label id="managed-owner-field">ชื่อ–นามสกุล<select name="teacher_email"></select></label>
+      <div id="managed-course-contacts" class="grid" hidden>
+        <label>อีเมล<input name="course_email" type="email" readonly></label>
+        <label>เบอร์โทร<input name="course_phone" type="tel" readonly></label>
+      </div>
+      <label id="managed-course-link" hidden>ลิงก์<input name="course_link" type="url" inputmode="url" maxlength="2048" placeholder="https://"></label>
+      <details id="managed-room-field" hidden>
+        <summary>ผูกห้องกับรายวิชา (ถ้ามี)</summary>
+        <label>ห้องของรายวิชา<select name="course_room"></select></label>
+      </details>
       <p id="managed-error" role="alert" class="notice error" hidden></p>
       <div class="actions account-footer">
         <button type="button" id="archive-managed-item" class="danger" hidden></button>
@@ -231,7 +241,7 @@
       <div class="teacher-extras" aria-hidden="true">
         <div class="teacher-extra-fields">
           <label>เบอร์โทร<input name="phone" type="tel" maxlength="24" autocomplete="tel" disabled></label>
-          <label>คณะ/สาขาที่สังกัด<input name="affiliation" maxlength="150" disabled></label>
+          <label>คณะ/สาขา<input name="affiliation" maxlength="150" disabled></label>
         </div>
       </div>
     </div>
@@ -246,6 +256,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=room-teacher-details"></script>
+  <script type="module" src="./app.js?v=course-form-details"></script>
 </body>
 </html>
