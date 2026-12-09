@@ -18,6 +18,7 @@ let profile;
 let rooms = [];
 let page = 0;
 let accountPage = 0;
+let activityPage = 0;
 let accountListVersion = 0;
 let accountSearchTimer;
 let accountEditing = false;
@@ -92,6 +93,7 @@ async function showSession(session, version) {
   $('workspace').hidden = true;
   $('student-intake-view').hidden = true;
   $('student-courses').hidden = true;
+  $('tester-view').hidden = true;
   $('logout').hidden = !session;
   $('admin-nav').hidden = true;
   $('identity').textContent = 'บริการสำหรับนักเรียนและบุคลากร';
@@ -99,6 +101,18 @@ async function showSession(session, version) {
   $('login-view').hidden = Boolean(session);
   signedInEmail = session?.user.email?.toLowerCase() ?? '';
   if (!session) return;
+  if (signedInEmail.endsWith('@tester.school-leave.invalid')) {
+    const role = session.user.app_metadata.school_test_role;
+    if (!['teacher', 'student'].includes(role)) {
+      notice('บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ทดสอบ', true);
+      return;
+    }
+    $('heading').textContent = role === 'teacher' ? 'หน้าอาจารย์' : 'หน้านักศึกษา';
+    $('identity').textContent = (session.user.user_metadata.full_name || signedInEmail.split('@')[0]) + ' · ผู้ทดสอบ';
+    $('tester-view').hidden = false;
+    notice();
+    return;
+  }
   if (!/^[^@\s]+@northbkk\.ac\.th$/i.test(session.user.email ?? '')) {
     notice('กรุณาออกจากระบบแล้วเลือกบัญชี @northbkk.ac.th', true);
     return;
@@ -254,7 +268,7 @@ async function loadAdmin() {
   if (!accounts.length) $('directory').append(node('p', 'ไม่พบชื่อ–นามสกุลที่ใกล้เคียง', 'muted'));
   $('account-prev').disabled = accountPage === 0;
   $('account-next').disabled = accounts.length < 21;
-  $('account-page').textContent = 'หน้า ' + (accountPage + 1);
+  $('account-page').textContent = String(accountPage + 1);
 }
 
 function accountChoice(account) {
@@ -380,6 +394,7 @@ async function switchAdminSection(section) {
     $('tab-' + id).setAttribute('aria-pressed', String(section === id));
   }
   if (section === 'accounts') return;
+  activityPage = 0;
   $('activity-title').textContent = activityLabels[section];
   $('add-managed-item').setAttribute('aria-label', 'เพิ่ม' + itemLabels[section]);
   $('add-managed-item').title = 'เพิ่ม' + itemLabels[section];
@@ -408,11 +423,17 @@ async function loadActivity() {
     const secondTime = second.last_activity ? Date.parse(second.last_activity) : 0;
     return recent ? secondTime - firstTime : firstTime - secondTime;
   });
+  activityPage = Math.min(activityPage, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+  const offset = activityPage * pageSize;
+  const visibleRows = rows.slice(offset, offset + pageSize);
+  $('activity-page').textContent = String(activityPage + 1);
+  $('activity-prev').disabled = activityPage === 0;
+  $('activity-next').disabled = offset + pageSize >= rows.length;
   if (section === 'subjects') {
-    renderCourseTable(rows, archived);
+    renderCourseTable(visibleRows, archived);
     return;
   }
-  renderRoomTable(rows, archived);
+  renderRoomTable(visibleRows, archived);
 }
 
 function renderRoomTable(rooms, archived) {
@@ -518,12 +539,11 @@ async function changeManagedItem(section, item, operation, form) {
 
 async function openManagedItem(section, item) {
   const roleVersion = authVersion;
-  const [roster, availableTeachers] = await Promise.all([
+  const ownerEmail = item ? item.owner_email || '' : signedInEmail;
+  const ownerName = item ? item.teacher_name || 'ยังไม่ได้กำหนด' : profile.full_name;
+  const [roster, contact] = await Promise.all([
     section === 'subjects' && item ? client.rpc('list_course_students', { target_course: item.id }).then(result) : [],
-    profile.role === 'admin'
-      ? client.rpc('course_account_choices').then(result)
-      : client.rpc('get_teacher_contact', { account_email: signedInEmail }).then(result)
-        .then((contact) => [{ email: signedInEmail, name: profile.full_name, phone: contact?.phone }]),
+    ownerEmail ? client.rpc('get_teacher_contact', { account_email: ownerEmail }).then(result) : null,
   ]);
   if (roleVersion !== authVersion || section !== adminSection) return;
   managedKind = section;
@@ -543,16 +563,8 @@ async function openManagedItem(section, item) {
   form.item_code.required = section === 'subjects' && !archived;
   form.item_code.readOnly = archived;
   form.item_code.value = item?.course_code ?? '';
-  const knownNames = new Map();
-  for (const teacher of availableTeachers) knownNames.set(teacher.name, (knownNames.get(teacher.name) || 0) + 1);
-  const teachers = availableTeachers.map(({ email, name }) => [email, knownNames.get(name) > 1 ? name + ' (' + email + ')' : name]);
-  if (item?.owner_email && !teachers.some(([email]) => email === item.owner_email)) {
-    teachers.push([item.owner_email, item.teacher_name || item.owner_email]);
-  }
-  optionList(form.teacher_email, 'เลือกอาจารย์', teachers);
-  form.teacher_email.value = item?.owner_email || signedInEmail;
-  form.teacher_email.disabled = archived || profile.role === 'teacher' || (!isRoom && Boolean(item));
-  form.teacher_email.required = !form.teacher_email.disabled;
+  form.teacher_email.value = ownerEmail;
+  form.owner_name.value = ownerName;
   $('managed-room-fields').hidden = !isRoom;
   $('managed-course-contacts').hidden = isRoom;
   $('managed-course-link').hidden = isRoom;
@@ -571,16 +583,9 @@ async function openManagedItem(section, item) {
     if (roster.length) roster.forEach((student) => appendCourseStudent(student, archived));
     else if (!archived) appendCourseStudent();
   }
-  const syncContacts = () => {
-    const currentEmail = form.teacher_email.value;
-    const teacher = availableTeachers.find((person) => person.email === currentEmail);
-    form.course_email.value = currentEmail;
-    form.course_phone.value = teacher?.phone ?? '';
-    if (isRoom) form.room_phone.value = item?.owner_email === currentEmail && item?.teacher_phone
-      ? item.teacher_phone : teacher?.phone ?? '';
-  };
-  form.teacher_email.onchange = syncContacts;
-  syncContacts();
+  form.course_email.value = ownerEmail;
+  form.course_phone.value = contact?.phone ?? '';
+  if (isRoom) form.room_phone.value = item?.teacher_phone || contact?.phone || '';
   $('archive-managed-item').hidden = !item;
   $('archive-managed-item').textContent = (archived ? 'คืน' : 'ลบ') + itemLabels[section];
   $('archive-managed-item').className = archived ? 'secondary' : 'danger';
@@ -681,6 +686,16 @@ function encodeFile(file) {
   });
 }
 
+submit('tester-login', async (form) => {
+  const username = form.username.value.trim().toLowerCase();
+  const { error } = await client.auth.signInWithPassword({
+    email: username + '@tester.school-leave.invalid',
+    password: form.password.value,
+  });
+  if (error) throw Error('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจ User และ Password');
+  $('tester-login').reset();
+});
+
 $('google-login').onclick = () => void busy($('google-login'), async () => {
   result(await client.auth.signInWithOAuth({
     provider: 'google',
@@ -777,12 +792,14 @@ for (const section of ['accounts', 'rooms', 'subjects']) {
   button.onclick = () => void busy(button, () => switchAdminSection(section));
 }
 $('activity-sort').onchange = () => {
+  activityPage = 0;
   $('room-filter-menu').open = false;
   void loadActivity().catch((error) => notice(error.message, true));
 };
 for (const order of ['quiet', 'recent']) {
   $('course-sort-' + order).onclick = () => {
     courseSort = order;
+    activityPage = 0;
     syncCourseSort();
     $('course-filter').open = false;
     $('course-filter').querySelector('summary').focus();
@@ -790,6 +807,12 @@ for (const order of ['quiet', 'recent']) {
   };
 }
 $('show-archived-items').onchange = $('activity-sort').onchange;
+for (const [id, step] of [['activity-prev', -1], ['activity-next', 1]]) {
+  $(id).onclick = () => {
+    activityPage += step;
+    void loadActivity().catch((error) => notice(error.message, true));
+  };
+}
 $('add-managed-item').onclick = () => void busy($('add-managed-item'), () => openManagedItem(adminSection));
 $('close-managed-item').onclick = () => $('managed-dialog').close();
 submit('manage-item', async (form) => {

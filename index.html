@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=course-students">
+  <link rel="stylesheet" href="./style.css?v=owner-and-login">
 </head>
 <body>
   <header class="bar">
@@ -35,6 +35,17 @@
       <h2>เข้าสู่ระบบ</h2>
       <p>เลือกบัญชีโรงเรียน @northbkk.ac.th เพื่อยื่นใบลาหรือพิจารณารายการ</p>
       <button type="button" id="google-login">เข้าสู่ระบบด้วย Google</button>
+      <details class="tester-login">
+        <summary>เข้าสู่ระบบด้วย User / Password</summary>
+        <form id="tester-login">
+          <label>User<input name="username" autocomplete="username" pattern="[A-Za-z0-9._\x2d]{3,32}" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">เข้าสู่ระบบผู้ทดสอบ</button>
+        </form>
+      </details>
+    </section>
+    <section class="panel" id="tester-view" hidden>
+      <h2>พื้นที่ผู้ทดสอบ</h2>
     </section>
     <section class="panel" id="student-intake-view" hidden>
       <h2>ข้อมูลนักศึกษา</h2>
@@ -176,6 +187,11 @@
               <tbody id="course-table-body"></tbody>
             </table>
           </div>
+          <div class="actions paging">
+            <button type="button" class="secondary" id="activity-prev" disabled>ก่อนหน้า</button>
+            <span id="activity-page" role="status">1</span>
+            <button type="button" class="secondary" id="activity-next" disabled>ถัดไป</button>
+          </div>
         </div>
       </section>
     </div>
@@ -209,7 +225,7 @@
         <label>ปี<input name="room_year" type="number" min="1" max="20" step="1"></label>
         <label id="managed-phone-field">เบอร์โทร<input name="room_phone" type="tel" maxlength="24" autocomplete="tel"></label>
       </div>
-      <label id="managed-owner-field">ชื่อ–นามสกุล<select name="teacher_email"></select></label>
+      <label id="managed-owner-field">ชื่อ–นามสกุล<input name="owner_name" readonly><input name="teacher_email" type="hidden"></label>
       <div id="managed-course-contacts" class="grid" hidden>
         <label>อีเมล<input name="course_email" type="email" readonly></label>
         <label>เบอร์โทร<input name="course_phone" type="tel" readonly></label>
@@ -257,6 +273,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=course-students"></script>
+  <script type="module" src="./app.js?v=owner-and-login"></script>
 </body>
 </html>

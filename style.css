@@ -144,3 +144,14 @@ button.danger { color: #9b233c; background: #fff2f4; border-color: #f1c0cb; marg
   .account-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) { .account-choice { grid-template-columns: 1fr; } }
+
+.tester-login { margin-top: 1rem; }
+.tester-login summary { cursor: pointer; color: var(--blue, #1547a8); font-weight: 600; }
+.tester-login[open] form { margin-top: .75rem; animation: show-login .2s ease-out; }
+@keyframes show-login {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tester-login[open] form { animation: none; }
+}
