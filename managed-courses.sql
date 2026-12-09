@@ -11,12 +11,17 @@ create table if not exists course_data.teacher_tables (
 create table if not exists course_data.courses (
   owner_email text not null references course_data.teacher_tables(owner_email),
   id uuid not null default gen_random_uuid(),
+  course_code text not null check (char_length(trim(course_code)) between 1 and 40),
   name text not null check (char_length(trim(name)) between 1 and 120),
   classroom_id bigint references public.classrooms(id),
   last_activity timestamptz,
   archived_at timestamptz,
   primary key (owner_email, id)
 ) partition by list (owner_email);
+alter table course_data.courses add column if not exists course_code text;
+update course_data.courses c set course_code = c.id::text where c.course_code is null;
+alter table course_data.courses alter column course_code set not null;
+create unique index if not exists courses_owner_code on course_data.courses (owner_email, course_code);
 
 create or replace function course_data.ensure_teacher_table(school_email text, teacher_name text)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -90,8 +95,11 @@ begin
     ) r),'[]'::jsonb);
   elsif item_kind = 'subjects' then
     return coalesce((select jsonb_agg(to_jsonb(s) order by s.name, s.id) from (
-      select c.id::text, c.name, c.owner_email, c.classroom_id::text, c.archived_at, c.last_activity
+      select c.id::text, c.course_code, c.name, c.owner_email, p.full_name as teacher_name,
+        c.classroom_id::text, c.archived_at, c.last_activity
       from course_data.courses c
+      left join auth.users u on lower(u.email)=c.owner_email
+      left join public.profiles p on p.id=u.id
       where (actor_role='admin' or c.owner_email=actor_email)
         and (c.archived_at is not null)=coalesce(show_archived,false)
     ) s),'[]'::jsonb);
@@ -101,7 +109,7 @@ end $$;
 
 create or replace function public.change_managed_item(
   item_kind text, item_id text, operation text, item_name text default null,
-  teacher_email text default null, course_room bigint default null
+  teacher_email text default null, course_room bigint default null, item_code text default null
 ) returns void language plpgsql security definer set search_path = '' as $$
 declare
   actor_id uuid := public.school_identity();
@@ -112,6 +120,7 @@ declare
   target_teacher uuid;
   archived timestamptz;
   clean_name text := trim(item_name);
+  clean_code text := upper(trim(item_code));
 begin
   if actor_role is null or actor_role not in ('admin', 'teacher') then raise exception 'ไม่มีสิทธิ์จัดการ'; end if;
   if item_kind is null or item_kind not in ('rooms','subjects') or operation is null
@@ -164,6 +173,7 @@ begin
   end if;
   if operation='save' then
     if archived is not null then raise exception 'กรุณาคืนรายวิชาก่อนแก้ไข'; end if;
+    if coalesce(clean_code,'')='' or length(clean_code)>40 then raise exception 'กรุณากรอกรหัสวิชา'; end if;
     if item_id is null then
       course_owner:=case when actor_role='teacher' then actor_email else lower(trim(teacher_email)) end;
       if course_owner is null or not exists (
@@ -176,9 +186,10 @@ begin
       where c.id=course_room and c.archived_at is null and lower(u.email)=course_owner
     ) then raise exception 'เลือกห้องที่เป็นของอาจารย์รายวิชานี้'; end if;
     if item_id is null then
-      insert into course_data.courses(owner_email,name,classroom_id) values(course_owner,clean_name,course_room);
+      insert into course_data.courses(owner_email,course_code,name,classroom_id)
+        values(course_owner,clean_code,clean_name,course_room);
     else
-      update course_data.courses c set name=clean_name,classroom_id=course_room
+      update course_data.courses c set course_code=clean_code,name=clean_name,classroom_id=course_room
         where c.owner_email=course_owner and c.id=item_id::uuid;
     end if;
   elsif operation='view' then
@@ -188,6 +199,9 @@ begin
     update course_data.courses c set archived_at=case when operation='archive' then now() end
       where c.owner_email=course_owner and c.id=item_id::uuid;
   end if;
+exception when unique_violation then
+  if item_kind='subjects' then raise exception 'อาจารย์คนนี้มีรหัสวิชานี้อยู่แล้ว'; end if;
+  raise exception 'ชื่อห้องนี้มีในระบบแล้ว';
 end $$;
 
 create or replace function public.assign_student_room(room_id bigint, student_email text)
@@ -232,11 +246,11 @@ begin
 end $$;
 
 revoke execute on function public.list_managed_items(text,boolean),
-  public.change_managed_item(text,text,text,text,text,bigint), public.assign_student_room(bigint,text),
+  public.change_managed_item(text,text,text,text,text,bigint,text), public.assign_student_room(bigint,text),
   public.student_course_rooms(uuid)
   from public, anon, authenticated;
 grant execute on function public.list_managed_items(text,boolean),
-  public.change_managed_item(text,text,text,text,text,bigint), public.assign_student_room(bigint,text),
+  public.change_managed_item(text,text,text,text,text,bigint,text), public.assign_student_room(bigint,text),
   public.student_course_rooms(uuid)
   to authenticated;
 
