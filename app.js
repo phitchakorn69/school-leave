@@ -85,6 +85,9 @@ async function showSession(session, version) {
   clearTimeout(accountSearchTimer);
   $('account-dialog').close();
   $('tester-dialog').close();
+  $('tester-picker').hidden = true;
+  $('tester-picker').open = false;
+  $('tester-directory').replaceChildren();
   setAddOptions(false);
   $('managed-dialog').close();
   $('student-course-dialog').close();
@@ -154,6 +157,7 @@ async function showSession(session, version) {
   $('teacher-access').textContent = signedInEmail + ' · ' + roleNames[account.role];
   $('account-picker').hidden = !isAdmin;
   $('account-add-control').hidden = !isAdmin;
+  $('tester-picker').hidden = !isAdmin;
   $('show-archived-items').checked = false;
   await switchAdminSection('accounts');
   $('activity-sort').value = 'quiet';
@@ -819,25 +823,77 @@ function syncTesterFields() {
 }
 testerForm.elements.role.onchange = syncTesterFields;
 testerForm.elements.schedule.onchange = syncTesterFields;
-$('add-tester-account').onclick = () => {
-  setAddOptions(false);
+let editingTester;
+
+function openTester(account) {
+  editingTester = account;
   testerForm.reset();
+  if (account) {
+    for (const control of testerForm.elements) {
+      if (control.name && control.name !== 'password') control.value = account[control.name] ?? '';
+    }
+  }
+  testerForm.elements.password.required = !account;
+  $('tester-title').textContent = account ? 'แก้ไขบัญชีผู้ทดลอง' : 'จัดการสิทธิ์ผู้ทดลอง';
+  $('tester-password-label').textContent = account ? 'รหัสผ่านใหม่' : 'Password';
+  $('tester-password-help').hidden = !account;
+  $('save-tester').textContent = account ? 'บันทึกการแก้ไข' : 'สร้างบัญชีผู้ทดลอง';
   syncTesterFields();
   $('tester-error').hidden = true;
   $('tester-dialog').showModal();
+}
+
+async function testerRequest(body) {
+  const { data, error } = await client.functions.invoke('create-school-tester', { body });
+  if (error) {
+    const details = await error.context?.json?.().catch(() => null);
+    throw Error(details?.message || 'เชื่อมต่อระบบจัดการบัญชีผู้ทดลองไม่สำเร็จ');
+  }
+  return data;
+}
+
+async function loadTesters() {
+  const directory = $('tester-directory');
+  const version = authVersion;
+  directory.replaceChildren(node('p', 'กำลังโหลดรายชื่อผู้ทดลอง…', 'muted'));
+  try {
+    const { accounts } = await testerRequest({ action: 'list' });
+    if (version !== authVersion) return;
+    accounts.sort((first, second) => first.full_name.localeCompare(second.full_name, 'th')
+      || first.username.localeCompare(second.username));
+    directory.replaceChildren(...accounts.map((account) => {
+      const button = node('button', '', 'account-choice');
+      button.type = 'button';
+      button.append(node('strong', account.full_name || account.username),
+        node('span', account.username), node('span', roleNames[account.role], 'badge'));
+      button.onclick = () => openTester(account);
+      return button;
+    }));
+    if (!accounts.length) directory.append(node('p', 'ยังไม่มีบัญชีผู้ทดลอง', 'muted'));
+  } catch (error) {
+    if (version === authVersion) directory.replaceChildren(node('p', error.message, 'notice error'));
+  }
+}
+
+$('tester-picker').ontoggle = () => {
+  if ($('tester-picker').open && profile?.role === 'admin') void loadTesters();
+};
+$('add-tester-account').onclick = () => {
+  setAddOptions(false);
+  openTester();
 };
 $('close-tester').onclick = () => $('tester-dialog').close();
 $('tester-dialog').onclose = () => testerForm.reset();
 submit('manage-tester', async () => {
   $('tester-error').hidden = true;
   const body = Object.fromEntries(new FormData(testerForm));
-  const { error } = await client.functions.invoke('create-school-tester', { body });
-  if (error) {
-    const details = await error.context?.json?.().catch(() => null);
-    throw Error(details?.message || 'เชื่อมต่อระบบสร้างบัญชีผู้ทดลองไม่สำเร็จ');
-  }
+  const account = editingTester;
+  if (account) Object.assign(body, { action: 'update', id: account.id });
+  await testerRequest(body);
   $('tester-dialog').close();
-  notice('สร้างบัญชีผู้ทดลองแล้ว');
+  notice(account ? 'บันทึกการแก้ไขบัญชีผู้ทดลองแล้ว' : 'สร้างบัญชีผู้ทดลองแล้ว');
+  if ($('tester-picker').open) await loadTesters();
+  else $('tester-picker').open = true;
 }, (error) => {
   $('tester-error').textContent = error.message;
   $('tester-error').hidden = false;

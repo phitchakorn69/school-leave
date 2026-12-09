@@ -6,6 +6,11 @@ const headers = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+const suffix = "@tester.school-leave.invalid";
+const studentFields = ["student_code", "faculty", "study_group", "major", "study_year", "program", "schedule", "campus", "schedule_other"];
+const metadataFields = ["full_name", "phone", "contact", "affiliation", ...studentFields];
+const isTester = (user) => user?.email?.endsWith(suffix) &&
+  ["teacher", "student"].includes(user.app_metadata?.school_test_role);
 const respond = (status, message) =>
   Response.json({ message }, { status, headers });
 const url = Deno.env.get("SUPABASE_URL");
@@ -25,22 +30,49 @@ Deno.serve(async (request) => {
 
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object") return respond(400, "Invalid form");
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  if (input.action === "list") {
+    const accounts = [];
+    for (let page = 1; ; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (error) return respond(502, "โหลดรายชื่อผู้ทดลองไม่สำเร็จ");
+      for (const user of data.users.filter(isTester)) {
+        const details = Object.fromEntries(metadataFields.map((key) => {
+          const value = user.user_metadata?.[key];
+          return [key, typeof value === "string" ? value : ""];
+        }));
+        accounts.push({ ...details, id: user.id, username: user.email.slice(0, -suffix.length),
+          role: user.app_metadata.school_test_role });
+      }
+      if (data.users.length < 200 || page >= data.lastPage) break;
+    }
+    return Response.json({ accounts }, { headers });
+  }
+
+  const editing = input.action === "update";
+  if (editing) {
+    if (typeof input.id !== "string" || !/^[a-f0-9-]{36}$/i.test(input.id)) {
+      return respond(400, "บัญชีผู้ทดลองไม่ถูกต้อง");
+    }
+    const { data, error } = await admin.auth.admin.getUserById(input.id);
+    if (error || !isTester(data?.user)) return respond(404, "ไม่พบบัญชีผู้ทดลอง");
+  }
   const read = (key) => typeof input[key] === "string" ? input[key].trim() : "";
   const username = read("username").toLowerCase();
-  const password = input.password;
+  const password = input.password ?? "";
   const testRole = read("role");
   const contact = read("contact");
   const fullName = read("full_name");
   const phone = read("phone");
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || typeof password !== "string" ||
-      password.length < 8 || new TextEncoder().encode(password).length > 72 ||
+      ((!editing || password !== "") && (password.length < 8 || new TextEncoder().encode(password).length > 72)) ||
       !["teacher", "student"].includes(testRole) || contact.length > 160 ||
       !fullName || fullName.length > 120 || !phone || phone.length > 24) {
     return respond(400, "ตรวจ User, Password และข้อมูลผู้ทดลองอีกครั้ง");
   }
 
   const fields = testRole === "teacher" ? ["affiliation"] :
-    ["student_code", "faculty", "study_group", "major", "study_year", "program", "schedule", "campus"];
+    studentFields.filter((field) => field !== "schedule_other");
   if (testRole === "student" && read("schedule") === "other") fields.push("schedule_other");
   const details = Object.fromEntries(fields.map((field) => [field, read(field)]));
   if (Object.values(details).some((value) => !value || value.length > 150)) {
@@ -57,19 +89,25 @@ Deno.serve(async (request) => {
     return respond(400, "กรุณาตรวจตัวเลือกของนักเรียน");
   }
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { error } = await admin.auth.admin.createUser({
-    email: `${username}@tester.school-leave.invalid`,
+  const metadata = { full_name: fullName, phone, contact, ...details };
+  if (editing) {
+    for (const key of metadataFields) if (!(key in metadata)) metadata[key] = null;
+  }
+  const attributes = {
+    email: username + suffix,
     email_confirm: true,
-    password,
     app_metadata: { school_test_role: testRole },
-    user_metadata: { full_name: fullName, phone, contact, ...details },
-  });
+    user_metadata: metadata,
+    ...(password ? { password } : {}),
+  };
+  const { error } = editing
+    ? await admin.auth.admin.updateUserById(input.id, attributes)
+    : await admin.auth.admin.createUser(attributes);
   if (error) {
     if (error.code === "email_exists" || error.code === "user_already_exists") {
       return respond(409, "User นี้ถูกใช้แล้ว");
     }
-    return respond(400, "สร้างบัญชีไม่ได้ กรุณาตรวจ User และ Password");
+    return respond(400, "บันทึกบัญชีไม่ได้ กรุณาตรวจ User และ Password");
   }
-  return respond(201, "สร้างบัญชีผู้ทดลองแล้ว");
+  return respond(editing ? 200 : 201, "บันทึกบัญชีผู้ทดลองแล้ว");
 });

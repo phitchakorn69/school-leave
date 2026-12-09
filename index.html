@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ระบบลาโรงเรียน</title>
-  <link rel="stylesheet" href="./style.css?v=tester-accounts">
+  <link rel="stylesheet" href="./style.css?v=tester-management">
 </head>
 <body>
   <header class="bar">
@@ -132,12 +132,16 @@
             <div class="actions paging"><button type="button" class="secondary" id="account-prev" disabled>ก่อนหน้า</button><span id="account-page" role="status"></span><button type="button" class="secondary" id="account-next" disabled>ถัดไป</button></div>
           </div>
         </details>
+        <details class="account-picker" id="tester-picker" hidden>
+          <summary>รายชื่อบัญชีผู้ทดลอง</summary>
+          <div class="picker-body"><div id="tester-directory" class="account-results" aria-live="polite"></div></div>
+        </details>
         <div class="account-add-control" id="account-add-control" hidden>
           <div id="account-add-options" class="account-add-options" hidden>
             <button type="button" id="add-main-account" class="secondary">จัดการสิทธิ์ใช้งาน</button>
             <button type="button" id="add-tester-account" class="secondary">จัดการสิทธิ์ผู้ทดลอง</button>
           </div>
-          <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" aria-expanded="false" aria-controls="account-add-options">+</button>
+          <button type="button" id="new-account" class="floating-add" aria-label="เพิ่มบัญชี" aria-expanded="false" aria-controls="account-add-options"><span aria-hidden="true">+</span></button>
         </div>
         </div>
         <div id="activity-panel" hidden>
@@ -207,7 +211,7 @@
       <h2 id="tester-title">จัดการสิทธิ์ผู้ทดลอง</h2>
       <div class="grid intake-grid">
         <label>User<input name="username" autocomplete="off" pattern="[A-Za-z0-9._&#92;x2d]{3,32}" required></label>
-        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+        <label><span id="tester-password-label">Password</span><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><small id="tester-password-help" hidden>เว้นว่างเพื่อใช้รหัสผ่านเดิม</small></label>
         <label>อีเมลติดต่อ<input name="contact" maxlength="160"></label>
         <label>บทบาท<select name="role"><option value="teacher">อาจารย์</option><option value="student">นักเรียน</option></select></label>
       </div>
@@ -223,7 +227,7 @@
       <p id="tester-error" class="notice error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="close-tester" class="secondary">ยกเลิก</button>
-        <button type="submit">สร้างบัญชีผู้ทดลอง</button>
+        <button id="save-tester" type="submit">สร้างบัญชีผู้ทดลอง</button>
       </div>
     </form>
   </dialog>
@@ -304,6 +308,6 @@
       <div class="actions"><button>บันทึกผล</button><button class="secondary" type="button" id="close-review">ยกเลิก</button></div>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=tester-accounts"></script>
+  <script type="module" src="./app.js?v=tester-management"></script>
 </body>
 </html>
